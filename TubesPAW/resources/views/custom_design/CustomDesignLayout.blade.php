@@ -16,6 +16,15 @@
             --text-maroon: #800020;
             --muted: #6B4A50;
         }
+        html, html.lenis, html.lenis body {
+            height: auto;
+        }
+        .lenis.lenis-smooth {
+            scroll-behavior: auto !important;
+        }
+        .lenis.lenis-smooth [data-lenis-prevent] {
+            overscroll-behavior: contain;
+        }
         body {
             background-color: var(--bg-cream);
             color: var(--text-maroon);
@@ -64,6 +73,8 @@
             color: var(--muted) !important;
         }
         .btn-ht-primary {
+            position: relative;
+            overflow: hidden;
             background-color: var(--text-maroon);
             color: #FFF9F2;
             border: 1px solid var(--text-maroon);
@@ -71,12 +82,31 @@
             font-family: 'Oswald', sans-serif;
             letter-spacing: 1px;
             padding: 12px 24px;
-            transition: all 0.2s;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.28s ease;
+        }
+        .btn-ht-primary::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -120%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(120deg, transparent, rgba(255, 249, 242, 0.22), transparent);
+            transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
         }
         .btn-ht-primary:hover {
             background-color: var(--primary);
             border-color: var(--primary);
             color: #FFF9F2;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px -6px rgba(173, 58, 5, 0.45);
+        }
+        .btn-ht-primary:hover::after {
+            left: 140%;
+        }
+        .btn-ht-primary:active, .btn-ht-outline:active {
+            transform: translateY(0) scale(0.97);
         }
         .btn-ht-outline {
             background-color: transparent;
@@ -86,10 +116,67 @@
             font-family: 'Oswald', sans-serif;
             letter-spacing: 1px;
             padding: 12px 24px;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.28s ease;
         }
         .btn-ht-outline:hover {
             background-color: var(--dark);
             color: var(--text-maroon);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px -6px rgba(128, 0, 32, 0.2);
+        }
+        .btn.is-loading {
+            pointer-events: none;
+            opacity: 0.85;
+        }
+
+        /* Hover Card Animation */
+        .ht-card {
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
+        }
+        .ht-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 28px -10px rgba(128, 0, 32, 0.16);
+        }
+
+        /* Skeleton Loading Shimmer */
+        .ht-skeleton-wrap {
+            position: relative;
+        }
+        .ht-skeleton-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 15;
+            background-color: var(--bg-cream);
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            justify-content: center;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        .ht-skeleton-overlay.is-loaded {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .ht-skeleton {
+            background: linear-gradient(90deg, #F3E6D5 25%, #FFF9F2 50%, #F3E6D5 75%);
+            background-size: 200% 100%;
+            animation: htShimmer 1.35s infinite linear;
+        }
+        .ht-skeleton-line {
+            height: 14px;
+            width: 100%;
+        }
+        .ht-skeleton-line.short { width: 45%; }
+        .ht-skeleton-line.medium { width: 72%; }
+        .ht-skeleton-box {
+            height: 160px;
+            width: 100%;
+        }
+        @keyframes htShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
         }
         .form-control-ht, .form-select-ht {
             background-color: #FFFFFF;
@@ -205,6 +292,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
     <script>
         const swalWithBootstrapButtons = Swal.mixin({
             customClass: {
@@ -228,6 +318,108 @@
                 confirmButtonText: "OK"
             });
         @endif
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // 1. Skeleton Loading Shimmer reveal
+            const skeletonOverlays = document.querySelectorAll('.ht-skeleton-overlay');
+            const hideSkeletons = () => {
+                setTimeout(() => {
+                    skeletonOverlays.forEach(el => el.classList.add('is-loaded'));
+                }, 260);
+            };
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(hideSkeletons);
+            } else {
+                hideSkeletons();
+            }
+
+            // Helper untuk memicu shimmer ulang saat interaksi dinamis (misal ganti template)
+            window.htFlashShimmer = (wrapper, duration = 240) => {
+                const overlay = wrapper?.querySelector('.ht-skeleton-overlay');
+                if (!overlay) return;
+                overlay.classList.remove('is-loaded');
+                setTimeout(() => overlay.classList.add('is-loaded'), duration);
+            };
+
+            // 2. Button submit loading state
+            document.querySelectorAll('form').forEach(form => {
+                form.addEventListener('submit', () => {
+                    const btn = form.querySelector('button[type="submit"]');
+                    if (btn && !btn.classList.contains('no-loading')) {
+                        btn.classList.add('is-loading');
+                    }
+                });
+            });
+
+            if (prefersReduced || typeof gsap === 'undefined') return;
+
+            gsap.registerPlugin(ScrollTrigger);
+
+            // 3. Lenis Smooth Scroll + sync ke GSAP ScrollTrigger
+            if (typeof Lenis !== 'undefined') {
+                const lenis = new Lenis({
+                    lerp: 0.18,
+                    wheelMultiplier: 1,
+                    smoothWheel: true
+                });
+                lenis.on('scroll', ScrollTrigger.update);
+                function raf(time) {
+                    lenis.raf(time);
+                    requestAnimationFrame(raf);
+                }
+                requestAnimationFrame(raf);
+                window.htLenis = lenis;
+            }
+
+            // 4. Hero & Header Stagger Entrance
+            document.querySelectorAll('.gs-hero-stagger').forEach(container => {
+                gsap.from(container.children, {
+                    y: 24,
+                    opacity: 0,
+                    duration: 0.7,
+                    stagger: 0.08,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity'
+                });
+            });
+
+            // 5. ScrollTrigger Reveal Sections
+            gsap.utils.toArray('.gs-reveal').forEach(el => {
+                gsap.from(el, {
+                    y: 28,
+                    opacity: 0,
+                    duration: 0.65,
+                    ease: 'power2.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: {
+                        trigger: el,
+                        start: 'top 88%',
+                        once: true
+                    }
+                });
+            });
+
+            // 6. ScrollTrigger Stagger Groups (cards / table rows)
+            gsap.utils.toArray('.gs-stagger-group').forEach(group => {
+                const items = group.querySelectorAll('.gs-stagger-item');
+                if (!items.length) return;
+                gsap.from(items, {
+                    y: 20,
+                    opacity: 0,
+                    duration: 0.5,
+                    stagger: 0.06,
+                    ease: 'power2.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: {
+                        trigger: group,
+                        start: 'top 88%',
+                        once: true
+                    }
+                });
+            });
+        });
     </script>
     @stack('scripts')
 </body>

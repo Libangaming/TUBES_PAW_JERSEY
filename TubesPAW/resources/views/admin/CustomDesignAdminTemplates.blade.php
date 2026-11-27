@@ -5,7 +5,7 @@
 @section('content')
 <div class="row g-4">
     <div class="col-lg-4">
-        <div class="bg-white border p-4">
+        <div class="bg-white border p-4 ht-card gs-admin-card">
             <h5 class="font-display mb-3">TAMBAH TEMPLATE BARU</h5>
             <form action="{{ route('custom-design.admin.templates.store') }}" method="POST">
                 @csrf
@@ -41,7 +41,12 @@
     </div>
 
     <div class="col-lg-8">
-        <div class="bg-white border table-responsive">
+        <div class="bg-white border table-responsive ht-card gs-admin-card ht-skeleton-wrap">
+            <div class="ht-skeleton-overlay">
+                <div class="ht-skeleton ht-skeleton-line"></div>
+                <div class="ht-skeleton ht-skeleton-line medium"></div>
+                <div class="ht-skeleton ht-skeleton-line"></div>
+            </div>
             <table class="table align-middle mb-0">
                 <thead class="table-light small text-uppercase">
                     <tr>
@@ -55,7 +60,7 @@
                 </thead>
                 <tbody>
                     @foreach($templates as $tpl)
-                    <tr>
+                    <tr class="gs-admin-row">
                         <td class="fw-bold">{{ $tpl->code }}</td>
                         <td>
                             <span class="d-inline-block border" style="width:24px; height:24px; background:{{ $tpl->default_color }};"></span>

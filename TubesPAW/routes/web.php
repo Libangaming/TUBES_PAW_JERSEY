@@ -35,8 +35,14 @@ Route::middleware('auth')->prefix('admin/custom-jersey')->name('custom-design.ad
     Route::get('/', [CustomDesignAdminController::class, 'index'])->name('index');
     Route::get('/orders', [CustomDesignAdminController::class, 'orders'])->name('orders');
     Route::post('/{id}/approve', [CustomDesignAdminController::class, 'approveDesign'])->name('approve');
+    Route::post('/{id}/reject', [CustomDesignAdminController::class, 'rejectDesign'])->name('reject');
+    Route::delete('/{id}', [CustomDesignAdminController::class, 'destroyOrder'])->name('destroy');
     Route::post('/{id}/progress', [CustomDesignAdminController::class, 'updateProgress'])->name('progress');
     Route::post('/{id}/ship', [CustomDesignAdminController::class, 'shipOrder'])->name('ship');
+
+    // Profile Admin
+    Route::get('/profile', [CustomDesignAdminController::class, 'profile'])->name('profile');
+    Route::post('/profile', [CustomDesignAdminController::class, 'updateProfile'])->name('profile.update');
 
     // Master Data
     Route::get('/templates', [CustomDesignAdminController::class, 'templates'])->name('templates');

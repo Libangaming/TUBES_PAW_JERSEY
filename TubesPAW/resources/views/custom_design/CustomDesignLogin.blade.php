@@ -5,7 +5,7 @@
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-5">
-            <div class="p-4 p-md-5 bg-white border" style="border-color: rgba(128,0,32,0.2) !important;">
+            <div class="p-4 p-md-5 bg-white border ht-card gs-hero-stagger" style="border-color: rgba(128,0,32,0.2) !important;">
                 <div class="small fw-bold text-uppercase" style="color: var(--primary);">MEMBER ACCESS</div>
                 <h2 class="font-display mb-4">LOGIN TO YOUR ACCOUNT</h2>
 

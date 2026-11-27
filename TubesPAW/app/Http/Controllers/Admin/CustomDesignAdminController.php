@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\CustomDesign;
 use App\Models\CustomDesignTemplate;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class CustomDesignAdminController extends Controller
 {
@@ -23,7 +26,59 @@ class CustomDesignAdminController extends Controller
 
         $recentDesigns = CustomDesign::with(['user', 'template'])->latest()->take(5)->get();
 
-        return view('admin.CustomDesignAdminDashboard', compact('stats', 'recentDesigns'));
+        // Data 4 Chart Dashboard (database-agnostic untuk 6 bulan terakhir)
+        $startMonth = Carbon::now()->subMonths(5)->startOfMonth();
+        $designsForCharts = CustomDesign::where('created_at', '>=', $startMonth)->get();
+        $allDesigns = CustomDesign::all();
+
+        $monthLabels = [];
+        $buyersSeries = [];
+        $revenueSeries = [];
+
+        for ($i = 5; $i >= 0; $i--) {
+            $month = Carbon::now()->subMonths($i);
+            $key = $month->format('Y-m');
+            $monthLabels[] = $month->format('M Y');
+
+            $monthItems = $designsForCharts->filter(fn ($d) => $d->created_at && $d->created_at->format('Y-m') === $key);
+            $buyersSeries[] = $monthItems->pluck('user_id')->filter()->unique()->count();
+            $revenueSeries[] = (int) $monthItems->sum(function ($d) {
+                if ($d->payment_status === 'paid_in_full') {
+                    return (float) $d->estimated_total;
+                }
+                if ($d->payment_status === 'dp_verified') {
+                    return (float) $d->dp_amount;
+                }
+                return 0;
+            });
+        }
+
+        $chartData = [
+            'months' => $monthLabels,
+            'buyers' => $buyersSeries,
+            'revenue' => $revenueSeries,
+            'production' => [
+                'labels' => ['Approval', 'Produksi', 'Pelunasan', 'Siap Kirim', 'Dikirim', 'Selesai'],
+                'values' => [
+                    (int) $allDesigns->whereIn('status', ['waiting_admin_approval', 'revision_requested', 'approved_waiting_payment'])->sum('quantity'),
+                    (int) $allDesigns->where('status', 'in_production')->sum('quantity'),
+                    (int) $allDesigns->where('status', 'waiting_final_payment')->sum('quantity'),
+                    (int) $allDesigns->where('status', 'ready_to_ship')->sum('quantity'),
+                    (int) $allDesigns->where('status', 'shipped')->sum('quantity'),
+                    (int) $allDesigns->where('status', 'completed')->sum('quantity'),
+                ],
+            ],
+            'payment_status' => [
+                'labels' => ['Belum Bayar', 'DP 50%', 'Lunas 100%'],
+                'values' => [
+                    $allDesigns->whereNotIn('payment_status', ['dp_verified', 'paid_in_full'])->count(),
+                    $allDesigns->where('payment_status', 'dp_verified')->count(),
+                    $allDesigns->where('payment_status', 'paid_in_full')->count(),
+                ],
+            ],
+        ];
+
+        return view('admin.CustomDesignAdminDashboard', compact('stats', 'recentDesigns', 'chartData'));
     }
 
     public function orders(Request $request)
@@ -132,5 +187,70 @@ class CustomDesignAdminController extends Controller
     {
         $customers = User::where('role', 'customer')->latest()->get();
         return view('admin.CustomDesignAdminCustomers', compact('customers'));
+    }
+
+    public function rejectDesign(Request $request, $id)
+    {
+        $design = CustomDesign::findOrFail($id);
+
+        $validated = $request->validate([
+            'admin_notes' => 'nullable|string|max:500',
+        ]);
+
+        $design->update([
+            'status'      => 'rejected',
+            'admin_notes' => $validated['admin_notes'] ?? 'Pesanan ditolak oleh Admin.',
+        ]);
+
+        return back()->with('success', 'Pesanan berhasil ditolak.');
+    }
+
+    public function destroyOrder($id)
+    {
+        $design = CustomDesign::findOrFail($id);
+        $design->delete();
+
+        return back()->with('success', 'Pesanan berhasil dihapus.');
+    }
+
+    public function profile()
+    {
+        return view('admin.CustomDesignAdminProfile', [
+            'admin' => auth()->user(),
+        ]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $admin = auth()->user();
+
+        $validated = $request->validate([
+            'name'            => 'required|string|max:100',
+            'email'           => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($admin->id)],
+            'whatsapp_number' => 'nullable|string|max:20',
+            'profile_photo'   => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'password'        => 'nullable|string|min:6|confirmed',
+        ]);
+
+        $data = [
+            'name'            => $validated['name'],
+            'email'           => $validated['email'],
+            'whatsapp_number' => $validated['whatsapp_number'] ?? $admin->whatsapp_number,
+        ];
+
+        if ($request->hasFile('profile_photo')) {
+            if ($admin->profile_photo_path && Storage::disk('public')->exists($admin->profile_photo_path)) {
+                Storage::disk('public')->delete($admin->profile_photo_path);
+            }
+            $data['profile_photo_path'] = $request->file('profile_photo')->store('profile-photos', 'public');
+        }
+
+        if (!empty($validated['password'])) {
+            $data['password'] = $validated['password'];
+        }
+
+        $admin->update($data);
+
+        return back()->with('success', 'Profil admin berhasil diperbarui!');
     }
 }

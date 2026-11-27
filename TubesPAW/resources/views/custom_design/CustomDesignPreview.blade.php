@@ -3,7 +3,7 @@
 
 @section('content')
 <section class="hero-section py-4">
-    <div class="container">
+    <div class="container gs-hero-stagger">
         <div class="small text-muted-ht mb-2">
             Home / Custom Jersey / <strong>Order & Design Review</strong>
         </div>
@@ -17,8 +17,16 @@
     <div class="container">
         <div class="row g-5">
             <!-- KOLOM KIRI: FRONT & BACK MOCKUP -->
-            <div class="col-lg-6">
-                <div class="p-4" style="background-color: var(--dark); border: 1px solid rgba(128,0,32,0.15);">
+            <div class="col-lg-6 gs-reveal">
+                <div class="p-4 ht-card ht-skeleton-wrap" style="background-color: var(--dark); border: 1px solid rgba(128,0,32,0.15);">
+                    <div class="ht-skeleton-overlay">
+                        <div class="ht-skeleton ht-skeleton-line short"></div>
+                        <div class="row g-3 my-2">
+                            <div class="col-6"><div class="ht-skeleton ht-skeleton-box" style="height: 220px;"></div></div>
+                            <div class="col-6"><div class="ht-skeleton ht-skeleton-box" style="height: 220px;"></div></div>
+                        </div>
+                        <div class="ht-skeleton ht-skeleton-line medium mx-auto"></div>
+                    </div>
                     <div class="d-flex justify-content-between align-items-center mb-4">
                         <span class="small fw-bold text-muted-ht">DESIGN MOCKUP • V{{ $design->revision_count + 1 }}</span>
 
@@ -96,7 +104,7 @@
             </div>
 
             <!-- KOLOM KANAN: DESIGN SPECIFICATION & ORDER STATUS -->
-            <div class="col-lg-6">
+            <div class="col-lg-6 gs-reveal">
                 <div class="small fw-bold text-uppercase" style="color: var(--primary); letter-spacing: 1px;">DESIGN SPECIFICATION & ORDER STATUS</div>
                 <h2 class="display-6 fw-bold mb-3">{{ $design->team_name }} — {{ strtoupper($design->jersey_type) }}</h2>
 
@@ -106,7 +114,8 @@
                         <span>{{ $design->production_progress }}%</span>
                     </div>
                     <div class="progress rounded-0" style="height: 12px; background-color: var(--dark);">
-                        <div class="progress-bar" role="progressbar"
+                        <div class="progress-bar" id="orderProgressBar" role="progressbar"
+                             data-progress="{{ $design->production_progress }}"
                              style="width: {{ $design->production_progress }}%; background-color: var(--primary);"></div>
                     </div>
                 </div>
@@ -278,3 +287,15 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const bar = document.getElementById('orderProgressBar');
+        if (bar && typeof gsap !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const target = bar.dataset.progress || 0;
+            gsap.fromTo(bar, { width: '0%' }, { width: target + '%', duration: 0.9, delay: 0.25, ease: 'power3.out' });
+        }
+    });
+</script>
+@endpush

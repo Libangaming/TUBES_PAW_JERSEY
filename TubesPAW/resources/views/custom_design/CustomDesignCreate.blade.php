@@ -12,9 +12,13 @@
     .step-badge.active { background-color: var(--text-maroon); color: #FFF9F2; }
     .option-card {
         border: 1px solid rgba(128, 0, 32, 0.25); background-color: #FFFFFF;
-        cursor: pointer; transition: all 0.2s;
+        cursor: pointer; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease;
     }
-    .option-card:hover { border-color: var(--primary); }
+    .option-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-4px);
+        box-shadow: 0 12px 24px -10px rgba(128, 0, 32, 0.18);
+    }
     .option-card.selected { background-color: var(--dark); border: 2px solid var(--text-maroon); }
     .color-swatch {
         width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
@@ -31,7 +35,7 @@
 
 @section('content')
 <section class="hero-section py-5 text-center">
-    <div class="container">
+    <div class="container gs-hero-stagger">
         <p class="small fw-bold text-uppercase mb-1" style="color: var(--primary); letter-spacing: 1.5px;">BUILT BY YOU</p>
         <h1 class="display-4 fw-bold mb-2">DESIGN YOUR OWN JERSEY.</h1>
         <p class="text-muted-ht mb-0">Bring your team's identity to life. Your custom mockup will be reviewed by our admin team.</p>
@@ -224,7 +228,12 @@
                 <!-- KOLOM KANAN: LIVE PREVIEW STICKY -->
                 <div class="col-lg-5">
                     <div class="sticky-top" style="top: 90px;">
-                        <div class="preview-box text-center mb-3">
+                        <div class="preview-box ht-card ht-skeleton-wrap text-center mb-3" id="livePreviewBox">
+                            <div class="ht-skeleton-overlay">
+                                <div class="ht-skeleton ht-skeleton-line short mx-auto"></div>
+                                <div class="ht-skeleton ht-skeleton-box mx-auto" style="max-width: 220px; height: 260px;"></div>
+                                <div class="ht-skeleton ht-skeleton-line medium mx-auto"></div>
+                            </div>
                             <div class="small fw-bold text-muted-ht mb-3" style="letter-spacing: 1px;">LIVE PREVIEW</div>
 
                             <svg id="jerseySvg" viewBox="0 0 260 320" width="240" height="300" class="mx-auto d-block">
@@ -248,7 +257,7 @@
                             </svg>
                         </div>
 
-                        <div class="bg-white p-4 border" style="border-color: rgba(128,0,32,0.15) !important;">
+                        <div class="bg-white p-4 border ht-card gs-reveal" style="border-color: rgba(128,0,32,0.15) !important;">
                             <div class="small text-muted-ht mb-1">Estimated price</div>
                             <div class="d-flex align-items-baseline gap-2">
                                 <h3 class="font-display fw-bold mb-0" id="previewTotalPrice">Rp 425.000</h3>
@@ -273,6 +282,9 @@
             document.querySelectorAll('.sport-option').forEach(c => c.classList.remove('selected'));
             this.classList.add('selected');
             document.getElementById('inputSport').value = this.dataset.sport;
+            if (typeof gsap !== 'undefined') {
+                gsap.fromTo(this, { scale: 0.96 }, { scale: 1, duration: 0.35, ease: 'back.out(2)' });
+            }
         });
     });
 
@@ -283,6 +295,9 @@
             const color = this.dataset.color;
             document.getElementById('inputBaseColor').value = color;
             document.getElementById('jerseyBody').setAttribute('fill', color);
+            if (typeof gsap !== 'undefined') {
+                gsap.fromTo('#jerseySvg', { scale: 0.97 }, { scale: 1, duration: 0.35, ease: 'back.out(1.7)' });
+            }
         });
     });
 
@@ -297,6 +312,14 @@
             document.getElementById('inputBaseColor').value = color;
             document.getElementById('jerseyBody').setAttribute('fill', color);
             updateTotalPrice();
+
+            if (window.htFlashShimmer) {
+                window.htFlashShimmer(document.getElementById('livePreviewBox'), 180);
+            }
+            if (typeof gsap !== 'undefined') {
+                gsap.fromTo(this, { scale: 0.96 }, { scale: 1, duration: 0.35, ease: 'back.out(2)' });
+                gsap.fromTo('#jerseySvg', { y: 6, opacity: 0.7 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' });
+            }
         });
     });
 

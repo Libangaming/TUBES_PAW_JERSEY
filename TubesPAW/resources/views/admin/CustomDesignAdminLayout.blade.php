@@ -49,9 +49,75 @@
             min-height: 100vh; display: flex; flex-direction: column; transition: all 0.25s ease-out;
         }
         .admin-topbar { background-color: #FFFFFF; border-bottom: 1px solid rgba(128, 0, 32, 0.12); padding: 0.85rem 1.5rem; }
-        .stat-card { background: #FFFFFF; border: 1px solid rgba(128, 0, 32, 0.12); border-left: 4px solid var(--text-maroon); padding: 1.25rem; }
-        .btn-ht-primary { background-color: var(--text-maroon); color: #FFF9F2; border: 1px solid var(--text-maroon); border-radius: 0; font-weight: 600; }
-        .btn-ht-primary:hover { background-color: var(--primary); border-color: var(--primary); color: #FFF9F2; }
+        .stat-card {
+            background: #FFFFFF;
+            border: 1px solid rgba(128, 0, 32, 0.12);
+            border-left: 4px solid var(--text-maroon);
+            padding: 1.25rem;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 22px -8px rgba(128, 0, 32, 0.14);
+        }
+        .ht-card {
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .ht-card:hover {
+            box-shadow: 0 10px 24px -10px rgba(128, 0, 32, 0.12);
+        }
+        .btn-ht-primary {
+            position: relative;
+            overflow: hidden;
+            background-color: var(--text-maroon);
+            color: #FFF9F2;
+            border: 1px solid var(--text-maroon);
+            border-radius: 0;
+            font-weight: 600;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.25s ease;
+        }
+        .btn-ht-primary:hover {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: #FFF9F2;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px -5px rgba(173, 58, 5, 0.4);
+        }
+        .btn-ht-primary:active, .btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Skeleton Loading Shimmer (Admin) */
+        .ht-skeleton-wrap { position: relative; }
+        .ht-skeleton-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 15;
+            background-color: #FFFFFF;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            justify-content: center;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+        .ht-skeleton-overlay.is-loaded {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .ht-skeleton {
+            background: linear-gradient(90deg, #F3E6D5 25%, #FFF9F2 50%, #F3E6D5 75%);
+            background-size: 200% 100%;
+            animation: htShimmer 1.25s infinite linear;
+        }
+        .ht-skeleton-line { height: 13px; width: 100%; }
+        .ht-skeleton-line.short { width: 40%; }
+        .ht-skeleton-line.medium { width: 70%; }
+        @keyframes htShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
 
         @media (max-width: 991.98px) {
             #sidebar-wrapper { margin-left: calc(-1 * var(--sidebar-width)); }
@@ -107,8 +173,14 @@
                 </li>
             </ul>
 
-            <div class="sidebar-heading">Shortcut</div>
+            <div class="sidebar-heading">Akun & Shortcut</div>
             <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('custom-design.admin.profile*') ? 'active' : '' }}"
+                       href="{{ route('custom-design.admin.profile') }}">
+                        <i class="bi bi-person-gear"></i> Profil Admin
+                    </a>
+                </li>
                 <li class="nav-item">
                     <a class="nav-link" href="{{ route('custom-design.create') }}" target="_blank">
                         <i class="bi bi-box-arrow-up-right"></i> Lihat Halaman Web
@@ -128,9 +200,15 @@
             </div>
 
             <div class="d-flex align-items-center gap-3">
-                <span class="small text-muted d-none d-sm-inline">
-                    <i class="bi bi-person-circle me-1"></i> {{ Auth::user()->name }}
-                </span>
+                <a href="{{ route('custom-design.admin.profile') }}" class="d-flex align-items-center gap-2 text-decoration-none text-dark small">
+                    @if(Auth::user()->profile_photo_path)
+                        <img src="{{ asset('storage/' . Auth::user()->profile_photo_path) }}" alt="Avatar"
+                             class="rounded-circle border" style="width: 32px; height: 32px; object-fit: cover;">
+                    @else
+                        <i class="bi bi-person-circle fs-5 text-muted"></i>
+                    @endif
+                    <span class="d-none d-sm-inline fw-semibold">{{ Auth::user()->name }}</span>
+                </a>
                 <form action="{{ route('custom-design.logout') }}" method="POST" class="m-0">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-0">
@@ -151,6 +229,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
     <script>
         document.getElementById('sidebarToggle')?.addEventListener('click', () => {
             document.body.classList.toggle('sb-sidenav-toggled');
@@ -180,6 +260,50 @@
                 icon: "error"
             });
         @endif
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const overlays = document.querySelectorAll('.ht-skeleton-overlay');
+            setTimeout(() => overlays.forEach(el => el.classList.add('is-loaded')), 200);
+
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof gsap === 'undefined') return;
+            gsap.registerPlugin(ScrollTrigger);
+
+            const stats = document.querySelectorAll('.gs-admin-stat');
+            if (stats.length) {
+                gsap.from(stats, {
+                    y: 16,
+                    opacity: 0,
+                    duration: 0.45,
+                    stagger: 0.06,
+                    ease: 'power2.out',
+                    clearProps: 'transform,opacity'
+                });
+            }
+
+            const cards = document.querySelectorAll('.gs-admin-card');
+            if (cards.length) {
+                gsap.from(cards, {
+                    y: 18,
+                    opacity: 0,
+                    duration: 0.5,
+                    stagger: 0.07,
+                    ease: 'power2.out',
+                    clearProps: 'transform,opacity'
+                });
+            }
+
+            const rows = document.querySelectorAll('.gs-admin-row');
+            if (rows.length) {
+                gsap.from(rows, {
+                    y: 10,
+                    opacity: 0,
+                    duration: 0.35,
+                    stagger: 0.03,
+                    ease: 'power2.out',
+                    clearProps: 'transform,opacity'
+                });
+            }
+        });
     </script>
     @stack('scripts')
 </body>

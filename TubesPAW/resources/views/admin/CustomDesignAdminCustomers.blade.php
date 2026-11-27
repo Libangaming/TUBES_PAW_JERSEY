@@ -3,7 +3,12 @@
 @section('page-title', 'Master Data — Customer Terdaftar')
 
 @section('content')
-<div class="bg-white border table-responsive">
+<div class="bg-white border table-responsive ht-card gs-admin-card ht-skeleton-wrap">
+    <div class="ht-skeleton-overlay">
+        <div class="ht-skeleton ht-skeleton-line"></div>
+        <div class="ht-skeleton ht-skeleton-line medium"></div>
+        <div class="ht-skeleton ht-skeleton-line"></div>
+    </div>
     <table class="table align-middle mb-0">
         <thead class="table-light small text-uppercase">
             <tr>
@@ -16,7 +21,7 @@
         </thead>
         <tbody>
             @forelse($customers as $index => $cust)
-            <tr>
+            <tr class="gs-admin-row">
                 <td>{{ $index + 1 }}</td>
                 <td class="fw-bold">{{ $cust->name }}</td>
                 <td>{{ $cust->email }}</td>

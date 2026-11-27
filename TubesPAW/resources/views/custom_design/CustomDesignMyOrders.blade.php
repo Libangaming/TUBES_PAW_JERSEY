@@ -3,12 +3,17 @@
 
 @section('content')
 <div class="container py-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 gs-hero-stagger">
         <h2 class="font-display mb-0">PESANAN CUSTOM JERSEY SAYA</h2>
         <a href="{{ route('custom-design.create') }}" class="btn btn-ht-primary py-2 px-3">+ BUAT DESAIN BARU</a>
     </div>
 
-    <div class="table-responsive bg-white border">
+    <div class="table-responsive bg-white border ht-card ht-skeleton-wrap">
+        <div class="ht-skeleton-overlay">
+            <div class="ht-skeleton ht-skeleton-line"></div>
+            <div class="ht-skeleton ht-skeleton-line medium"></div>
+            <div class="ht-skeleton ht-skeleton-line"></div>
+        </div>
         <table class="table align-middle mb-0">
             <thead style="background-color: var(--dark);">
                 <tr class="small text-uppercase">
@@ -21,9 +26,9 @@
                     <th>Aksi</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody class="gs-stagger-group">
                 @forelse($orders as $order)
-                <tr>
+                <tr class="gs-stagger-item">
                     <td class="fw-bold">{{ $order->order_code }}</td>
                     <td>{{ $order->team_name }}<br><small class="text-muted-ht">{{ $order->jersey_type }} ({{ $order->quantity }} pcs)</small></td>
                     <td>Rp {{ number_format($order->estimated_total, 0, ',', '.') }}</td>
