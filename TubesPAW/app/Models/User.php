@@ -9,12 +9,13 @@ class User extends Authenticatable
 {
     use Notifiable;
 
-    protected $fillable = [
+protected $fillable = [
         'name',
         'email',
         'password',
         'role',
         'whatsapp_number',
+        'address',
         'profile_photo_path',
     ];
 

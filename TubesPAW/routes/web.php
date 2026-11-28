@@ -1,52 +1,60 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\CustomDesign\CustomDesignAuthController;
-use App\Http\Controllers\CustomDesign\CustomDesignController;
-use App\Http\Controllers\Admin\CustomDesignAdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\ProfileController;
 
-Route::get('/', function () {
-    return redirect()->route('custom-design.create');
+// Home & Auth
+Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register', [AuthController::class, 'register'])->name('register.post');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Public Catalog & Custom Jersey Builder
+Route::get('/shop', [ShopController::class, 'catalog'])->name('shop.catalog');
+Route::get('/shop/product/{id}', [ShopController::class, 'productDetail'])->name('shop.product');
+
+// Customer Protected Routes
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::get('/cart', [ShopController::class, 'cart'])->name('shop.cart');
+    Route::post('/cart/add/{id}', [ShopController::class, 'addToCart'])->name('shop.cart.add');
+    Route::delete('/cart/remove/{key}', [ShopController::class, 'removeFromCart'])->name('shop.cart.remove');
+
+    Route::post('/custom-jersey/checkout', [ShopController::class, 'prepareCustomCheckout'])->name('shop.custom.checkout');
+    Route::get('/checkout', [ShopController::class, 'checkout'])->name('shop.checkout');
+    Route::post('/checkout/process', [ShopController::class, 'processOrder'])->name('shop.checkout.process');
+
+    Route::get('/invoice/{orderCode}', [ShopController::class, 'invoice'])->name('shop.invoice');
+    Route::post('/invoice/{orderCode}/pay', [ShopController::class, 'uploadPayment'])->name('shop.invoice.pay');
+    Route::post('/invoice/{orderCode}/revision', [ShopController::class, 'requestRevision'])->name('shop.invoice.revision');
+    Route::post('/invoice/{orderCode}/received', [ShopController::class, 'confirmReceived'])->name('shop.invoice.received');
+    Route::get('/my-orders', [ShopController::class, 'myOrders'])->name('shop.my-orders');
 });
 
-// Auth Routes
-Route::get('/custom-login', [CustomDesignAuthController::class, 'showLoginForm'])->name('login');
-Route::post('/custom-login', [CustomDesignAuthController::class, 'login'])->name('custom-design.login.post');
-Route::get('/custom-register', [CustomDesignAuthController::class, 'showRegisterForm'])->name('custom-design.register');
-Route::post('/custom-register', [CustomDesignAuthController::class, 'register'])->name('custom-design.register.post');
-Route::post('/custom-logout', [CustomDesignAuthController::class, 'logout'])->name('custom-design.logout');
+// Admin Panel Routes
+Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
+    Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
+    Route::post('/orders/{id}/approve', [AdminController::class, 'approveOrder'])->name('orders.approve');
+    Route::post('/orders/{id}/reject', [AdminController::class, 'rejectOrder'])->name('orders.reject');
+    Route::post('/orders/{id}/progress', [AdminController::class, 'updateProgress'])->name('orders.progress');
+    Route::post('/orders/{id}/ship', [AdminController::class, 'shipOrder'])->name('orders.ship');
+    Route::delete('/orders/{id}', [AdminController::class, 'destroyOrder'])->name('orders.destroy');
 
-// Public / Guest bisa melihat halaman builder
-Route::get('/custom-jersey', [CustomDesignController::class, 'create'])->name('custom-design.create');
+    Route::get('/products', [AdminController::class, 'products'])->name('products');
+    Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');
+    Route::put('/products/{id}', [AdminController::class, 'updateProduct'])->name('products.update');
+    Route::delete('/products/{id}', [AdminController::class, 'destroyProduct'])->name('products.destroy');
 
-// Customer Routes (Wajib Login)
-Route::middleware('auth')->prefix('custom-jersey')->name('custom-design.')->group(function () {
-    Route::get('/my-orders', [CustomDesignController::class, 'myOrders'])->name('my-orders');
-    Route::post('/', [CustomDesignController::class, 'store'])->name('store');
-    Route::get('/{orderCode}/review', [CustomDesignController::class, 'preview'])->name('preview');
-    Route::post('/{orderCode}/revision', [CustomDesignController::class, 'requestRevision'])->name('revision');
-    Route::post('/{orderCode}/pay-initial', [CustomDesignController::class, 'submitInitialPayment'])->name('pay-initial');
-    Route::post('/{orderCode}/pay-final', [CustomDesignController::class, 'submitFinalPayment'])->name('pay-final');
-    Route::post('/{orderCode}/received', [CustomDesignController::class, 'confirmReceived'])->name('received');
-});
-
-// Admin Routes (Wajib Login)
-Route::middleware('auth')->prefix('admin/custom-jersey')->name('custom-design.admin.')->group(function () {
-    Route::get('/', [CustomDesignAdminController::class, 'index'])->name('index');
-    Route::get('/orders', [CustomDesignAdminController::class, 'orders'])->name('orders');
-    Route::post('/{id}/approve', [CustomDesignAdminController::class, 'approveDesign'])->name('approve');
-    Route::post('/{id}/reject', [CustomDesignAdminController::class, 'rejectDesign'])->name('reject');
-    Route::delete('/{id}', [CustomDesignAdminController::class, 'destroyOrder'])->name('destroy');
-    Route::post('/{id}/progress', [CustomDesignAdminController::class, 'updateProgress'])->name('progress');
-    Route::post('/{id}/ship', [CustomDesignAdminController::class, 'shipOrder'])->name('ship');
-
-    // Profile Admin
-    Route::get('/profile', [CustomDesignAdminController::class, 'profile'])->name('profile');
-    Route::post('/profile', [CustomDesignAdminController::class, 'updateProfile'])->name('profile.update');
-
-    // Master Data
-    Route::get('/templates', [CustomDesignAdminController::class, 'templates'])->name('templates');
-    Route::post('/templates', [CustomDesignAdminController::class, 'storeTemplate'])->name('templates.store');
-    Route::delete('/templates/{id}', [CustomDesignAdminController::class, 'destroyTemplate'])->name('templates.destroy');
-    Route::get('/customers', [CustomDesignAdminController::class, 'customers'])->name('customers');
+    Route::get('/sales-report', [AdminController::class, 'salesReport'])->name('reports');
 });
