@@ -58,6 +58,7 @@
                     && !in_array($o->status, ['waiting_admin_approval', 'revision_requested', 'rejected'], true);
                 $waApprove = urlencode("Halo {$o->recipient_name}! Pesanan Custom Jersey #{$o->order_code} telah *DISETUJUI*. Silakan lakukan pembayaran via QRIS/Transfer di: " . route('shop.invoice', $o->order_code));
                 $waRemind = urlencode("Halo {$o->recipient_name}! Progres Custom Jersey #{$o->order_code} sudah *50%*. Mohon lunasi sisa tagihan Rp " . number_format($o->remaining_amount, 0, ',', '.') . " di: " . route('shop.invoice', $o->order_code));
+                $waPaidInFull = urlencode("Halo {$o->recipient_name}! Pembayaran pelunasan pesanan #{$o->order_code} sudah kami terima. Pesanan akan dilanjutkan ke tahap produksi. Terima kasih!");
                 $waShipping = urlencode("Halo {$o->recipient_name}! Pesanan #{$o->order_code} sudah dikirim melalui {$o->courier_name}. Nomor resi: {$o->tracking_number}. Detail pesanan: " . route('shop.invoice', $o->order_code));
             @endphp
             <tr class="gs-admin-row">
@@ -128,6 +129,10 @@
                         @elseif($o->status === 'waiting_payment' && $o->order_type === 'custom')
                             <a href="https://wa.me/{{ $o->formatted_whatsapp }}?text={{ $waApprove }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success rounded-0">
                                 <i class="bi bi-whatsapp me-1"></i> Konfirmasi WA
+                            </a>
+                        @elseif($o->payment_scheme === 'dp_50' && $o->payment_status === 'paid_in_full' && $o->production_progress == 50 && $o->status === 'in_production')
+                            <a href="https://wa.me/{{ $o->formatted_whatsapp }}?text={{ $waPaidInFull }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success rounded-0">
+                                <i class="bi bi-whatsapp me-1"></i> Konfirmasi Pelunasan WA
                             </a>
                         @elseif($o->status === 'waiting_final_payment')
                             <a href="https://wa.me/{{ $o->formatted_whatsapp }}?text={{ $waRemind }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-warning rounded-0">
@@ -211,7 +216,14 @@
                     </div>
                     @if($o->payment_proof_path)
                         <div class="col-12">
-                            <a href="{{ asset('storage/' . $o->payment_proof_path) }}" target="_blank" rel="noopener noreferrer">Lihat bukti pembayaran</a>
+                            <strong class="d-block small">{{ $o->payment_scheme === 'dp_50' ? 'BUKTI PEMBAYARAN DP' : 'BUKTI PEMBAYARAN LUNAS' }}</strong>
+                            <a href="{{ asset('storage/' . $o->payment_proof_path) }}" target="_blank" rel="noopener noreferrer">Lihat bukti pembayaran awal</a>
+                        </div>
+                    @endif
+                    @if($o->final_proof_path)
+                        <div class="col-12">
+                            <strong class="d-block small">BUKTI PELUNASAN</strong>
+                            <a href="{{ asset('storage/' . $o->final_proof_path) }}" target="_blank" rel="noopener noreferrer">Lihat bukti pelunasan</a>
                         </div>
                     @endif
                 </div>

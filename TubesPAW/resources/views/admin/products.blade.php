@@ -62,81 +62,6 @@
                             </form>
                         </div>
 
-                        <div class="modal fade" id="detailProduct{{ $p->id }}" tabindex="-1" aria-hidden="true">
-                            <div class="modal-dialog modal-dialog-centered">
-                                <div class="modal-content rounded-0">
-                                    <div class="modal-header">
-                                        <h5 class="modal-title font-display">DETAIL PRODUK</h5>
-                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <div class="row g-3">
-                                            <div class="col-4">
-                                                @if($p->image_path)
-                                                    <img src="{{ asset('storage/' . $p->image_path) }}" alt="{{ $p->name }}" class="w-100 border" style="height: 140px; object-fit: cover;">
-                                                @else
-                                                    <div class="d-flex align-items-center justify-content-center text-white font-display w-100" style="height: 140px; background: {{ $p->color_hex }};">H&T</div>
-                                                @endif
-                                            </div>
-                                            <div class="col-8">
-                                                <div class="small fw-bold text-danger">{{ $p->sku }}</div>
-                                                <h5 class="font-display mb-1">{{ $p->name }}</h5>
-                                                <div class="small text-muted mb-2">{{ $p->category }}{{ $p->badge ? ' - ' . $p->badge : '' }}</div>
-                                                <div class="fw-bold mb-1">Rp {{ number_format($p->price, 0, ',', '.') }}</div>
-                                                <div class="small">Stok: {{ $p->stock }}</div>
-                                            </div>
-                                            <div class="col-12">
-                                                <div class="small fw-bold mb-1">DESKRIPSI</div>
-                                                <p class="small mb-0">{{ $p->description ?: '-' }}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <a href="{{ route('shop.product', $p->id) }}" target="_blank" class="btn btn-ht-outline rounded-0">LIHAT DI TOKO</a>
-                                        <button type="button" class="btn btn-ht-primary rounded-0" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}">EDIT PRODUK</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="modal fade" id="editProduct{{ $p->id }}" tabindex="-1" aria-hidden="true">
-                            <div class="modal-dialog modal-dialog-centered modal-lg">
-                                <div class="modal-content rounded-0">
-                                    <form action="{{ route('admin.products.update', $p->id) }}" method="POST" enctype="multipart/form-data">
-                                        @csrf
-                                        @method('PUT')
-                                        <div class="modal-header">
-                                            <h5 class="modal-title font-display">EDIT PRODUK</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="row g-3">
-                                                <div class="col-md-3"><label class="small fw-bold">SKU</label><input type="text" name="sku" value="{{ $p->sku }}" class="form-control rounded-0" required></div>
-                                                <div class="col-md-9"><label class="small fw-bold">NAMA PRODUK</label><input type="text" name="name" value="{{ $p->name }}" class="form-control rounded-0" required></div>
-                                                <div class="col-md-4">
-                                                    <label class="small fw-bold">KATEGORI</label>
-                                                    <select name="category" class="form-select rounded-0">
-                                                        @foreach(['Jerseys', 'Streetwear', 'Accessories'] as $category)
-                                                            <option value="{{ $category }}" @selected($p->category === $category)>{{ $category }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                                <div class="col-md-4"><label class="small fw-bold">HARGA</label><input type="number" name="price" value="{{ (int) $p->price }}" class="form-control rounded-0" required></div>
-                                                <div class="col-md-4"><label class="small fw-bold">STOK</label><input type="number" name="stock" value="{{ $p->stock }}" class="form-control rounded-0" required></div>
-                                                <div class="col-md-6"><label class="small fw-bold">BADGE</label><input type="text" name="badge" value="{{ $p->badge }}" class="form-control rounded-0" placeholder="NEW / HOT"></div>
-                                                <div class="col-md-6"><label class="small fw-bold">WARNA CADANGAN</label><input type="color" name="color_hex" value="{{ $p->color_hex }}" class="form-control form-control-color w-100 rounded-0"></div>
-                                                <div class="col-12"><label class="small fw-bold">FOTO PRODUK (KOSONGKAN JIKA TIDAK DIGANTI)</label><input type="file" name="image" class="form-control rounded-0" accept="image/*"></div>
-                                                <div class="col-12"><label class="small fw-bold">DESKRIPSI</label><textarea name="description" rows="3" class="form-control rounded-0">{{ $p->description }}</textarea></div>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-ht-outline rounded-0" data-bs-dismiss="modal">BATAL</button>
-                                            <button type="submit" class="btn btn-ht-primary rounded-0">SIMPAN PERUBAHAN</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
                     </td>
                 </tr>
                 @endforeach
@@ -144,6 +69,82 @@
         </table>
     </div>
 </div>
+@foreach($products as $p)
+<div class="modal fade" id="detailProduct{{ $p->id }}" tabindex="-1" aria-labelledby="detailProductTitle{{ $p->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-0">
+            <div class="modal-header">
+                <h5 class="modal-title font-display" id="detailProductTitle{{ $p->id }}">DETAIL PRODUK</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-4">
+                        @if($p->image_path)
+                            <img src="{{ asset('storage/' . $p->image_path) }}" alt="{{ $p->name }}" class="w-100 border" style="height: 140px; object-fit: cover;">
+                        @else
+                            <div class="d-flex align-items-center justify-content-center text-white font-display w-100" style="height: 140px; background: {{ $p->color_hex }};">H&T</div>
+                        @endif
+                    </div>
+                    <div class="col-8">
+                        <div class="small fw-bold text-danger">{{ $p->sku }}</div>
+                        <h5 class="font-display mb-1">{{ $p->name }}</h5>
+                        <div class="small text-muted mb-2">{{ $p->category }}{{ $p->badge ? ' - ' . $p->badge : '' }}</div>
+                        <div class="fw-bold mb-1">Rp {{ number_format($p->price, 0, ',', '.') }}</div>
+                        <div class="small">Stok: {{ $p->stock }}</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="small fw-bold mb-1">DESKRIPSI</div>
+                        <p class="small mb-0">{{ $p->description ?: '-' }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{{ route('shop.product', $p->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-ht-outline rounded-0">LIHAT DI TOKO</a>
+                <button type="button" class="btn btn-ht-primary rounded-0" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}">EDIT PRODUK</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="editProduct{{ $p->id }}" tabindex="-1" aria-labelledby="editProductTitle{{ $p->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-0">
+            <form action="{{ route('admin.products.update', $p->id) }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                @method('PUT')
+                <div class="modal-header">
+                    <h5 class="modal-title font-display" id="editProductTitle{{ $p->id }}">EDIT PRODUK</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-3"><label class="small fw-bold">SKU</label><input type="text" name="sku" value="{{ $p->sku }}" class="form-control rounded-0" required></div>
+                        <div class="col-md-9"><label class="small fw-bold">NAMA PRODUK</label><input type="text" name="name" value="{{ $p->name }}" class="form-control rounded-0" required></div>
+                        <div class="col-md-4">
+                            <label class="small fw-bold">KATEGORI</label>
+                            <select name="category" class="form-select rounded-0">
+                                @foreach(['Jerseys', 'Streetwear', 'Accessories'] as $category)
+                                    <option value="{{ $category }}" @selected($p->category === $category)>{{ $category }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="small fw-bold">HARGA</label><input type="number" name="price" value="{{ (int) $p->price }}" class="form-control rounded-0" required></div>
+                        <div class="col-md-4"><label class="small fw-bold">STOK</label><input type="number" name="stock" value="{{ $p->stock }}" class="form-control rounded-0" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">BADGE</label><input type="text" name="badge" value="{{ $p->badge }}" class="form-control rounded-0" placeholder="NEW / HOT"></div>
+                        <div class="col-md-6"><label class="small fw-bold">WARNA CADANGAN</label><input type="color" name="color_hex" value="{{ $p->color_hex }}" class="form-control form-control-color w-100 rounded-0"></div>
+                        <div class="col-12"><label class="small fw-bold">FOTO PRODUK (KOSONGKAN JIKA TIDAK DIGANTI)</label><input type="file" name="image" class="form-control rounded-0" accept="image/*"></div>
+                        <div class="col-12"><label class="small fw-bold">DESKRIPSI</label><textarea name="description" rows="3" class="form-control rounded-0">{{ $p->description }}</textarea></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ht-outline rounded-0" data-bs-dismiss="modal">BATAL</button>
+                    <button type="submit" class="btn btn-ht-primary rounded-0">SIMPAN PERUBAHAN</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endforeach
 <div class="d-flex justify-content-center mt-4">
     {{ $products->links('pagination::bootstrap-5') }}
 </div>

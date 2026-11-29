@@ -14,15 +14,6 @@
               --bg: #FFF9F2; 
               --maroon: #800020; 
               --muted: #6B4A50; }
-        html, html.lenis, html.lenis body {
-             height: auto;
-             }
-        .lenis.lenis-smooth { s
-            croll-behavior: auto !important; 
-        }
-        .lenis.lenis-smooth [data-lenis-prevent] { 
-            overscroll-behavior: contain;
-         }
         body { 
             min-height: 100vh;
             display: flex; 
@@ -262,12 +253,11 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
     <script>
         const swalBS = Swal.mixin({ customClass: { confirmButton: "btn btn-success ms-2", cancelButton: "btn btn-danger" }, buttonsStyling: false });
         @if(session('success')) swalBS.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
         @if(session('error')) swalBS.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
-        @if($errors->any()) swalBS.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
+        @if($errors->any() && !request()->routeIs('login')) swalBS.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
 
         document.addEventListener('DOMContentLoaded', () => {
             const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -303,23 +293,7 @@
             if (prefersReduced || typeof gsap === 'undefined') return;
             gsap.registerPlugin(ScrollTrigger);
 
-            // 3. Lenis Smooth Scroll (halus tanpa konflik scroll-behavior Bootstrap)
-            if (typeof Lenis !== 'undefined') {
-                const lenis = new Lenis({
-                    lerp: 0.18,
-                    wheelMultiplier: 1,
-                    smoothWheel: true
-                });
-                lenis.on('scroll', ScrollTrigger.update);
-                function raf(time) {
-                    lenis.raf(time);
-                    requestAnimationFrame(raf);
-                }
-                requestAnimationFrame(raf);
-                window.htLenis = lenis;
-            }
-
-            // 4. Hero & Header Stagger Entrance
+            // 3. Hero & Header Stagger Entrance
             document.querySelectorAll('.gs-hero-stagger').forEach(container => {
                 gsap.from(container.children, {
                     y: 22,
@@ -331,7 +305,7 @@
                 });
             });
 
-            // 5. ScrollTrigger Reveal
+            // 4. ScrollTrigger Reveal
             gsap.utils.toArray('.gs-reveal').forEach(el => {
                 gsap.from(el, {
                     y: 26,
@@ -343,7 +317,7 @@
                 });
             });
 
-            // 6. ScrollTrigger Stagger Groups
+            // 5. ScrollTrigger Stagger Groups
             gsap.utils.toArray('.gs-stagger-group').forEach(group => {
                 const items = group.querySelectorAll('.gs-stagger-item');
                 if (!items.length) return;

@@ -20,7 +20,16 @@ class AuthController extends Controller
                 ? redirect()->route('admin.dashboard')->with('success', 'Selamat datang, Admin!')
                 : redirect()->intended(route('home'))->with('success', 'Login berhasil!');
         }
-        return back()->with('error', 'Email atau password salah.')->withInput();
+
+        $user = User::where('email', $credentials['email'])->first();
+        $field = $user ? 'password' : 'email';
+        $message = $user
+            ? 'Password yang kamu masukkan salah.'
+            : 'Email tidak terdaftar.';
+
+        return back()
+            ->withErrors([$field => $message])
+            ->withInput($request->only('email'));
     }
 
     public function showRegister() { return view('home.register'); }
@@ -34,7 +43,7 @@ class AuthController extends Controller
             'address' => 'required|string|max:255',
             'password' => 'required|min:6|confirmed',
         ]);
-        $user = User::create([
+        User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'whatsapp_number' => $data['whatsapp_number'],
@@ -42,8 +51,7 @@ class AuthController extends Controller
             'password' => Hash::make($data['password']),
             'role' => 'customer',
         ]);
-        Auth::login($user);
-        return redirect()->route('home')->with('success', 'Akun berhasil dibuat!');
+        return redirect()->route('login')->with('success', 'Akun berhasil dibuat. Silakan login.');
     }
 
     public function logout(Request $request)
