@@ -82,9 +82,9 @@
             <a class="nav-link {{ request()->routeIs('admin.orders') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><i class="bi bi-bag-check me-2"></i> Kelola Pesanan</a>
             <a class="nav-link {{ request()->routeIs('admin.products') ? 'active' : '' }}" href="{{ route('admin.products') }}"><i class="bi bi-box-seam me-2"></i> Master Produk</a>
             <a class="nav-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan Penjualan</a>
-            <a class="nav-link {{ request()->routeIs('admin.profile*') ? 'active' : '' }}" href="{{ route('admin.profile') }}"><i class="bi bi-person-circle me-2"></i> Profil Saya</a>
             <hr class="border-light opacity-25 mx-3">
             <a class="nav-link" href="{{ route('home') }}"><i class="bi bi-shop me-2"></i> Lihat Toko</a>
+            <a class="nav-link {{ request()->routeIs('admin.profile*') ? 'active' : '' }}" href="{{ route('admin.profile') }}"><i class="bi bi-person-circle me-2"></i> Profil Saya</a>
         </nav>
     </div>
 

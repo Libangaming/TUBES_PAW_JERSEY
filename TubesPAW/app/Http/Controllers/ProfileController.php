@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 class ProfileController extends Controller
 {
     public function edit()
     {
-        if (Auth::user()->isAdmin()) {
+        if (Auth::user()->is_admin) {
             return redirect()->route('admin.profile');
         }
 
@@ -21,7 +22,7 @@ class ProfileController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
-        if ($user->isAdmin()) {
+        if ($user->is_admin) {
             return redirect()->route('admin.profile');
         }
 
@@ -30,12 +31,20 @@ class ProfileController extends Controller
             'whatsapp_number' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:255',
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'current_password' => 'nullable|string|required_with:password|current_password',
+            'password' => 'nullable|string|min:8|confirmed',
         ]);
-        unset($validated['profile_photo']);
+        unset($validated['profile_photo'], $validated['current_password']);
         $oldPhotoPath = $user->profile_photo_path;
 
         if ($request->hasFile('profile_photo')) {
             $validated['profile_photo_path'] = $request->file('profile_photo')->store('profile-photos', 'public');
+        }
+
+        if (!empty($validated['password'])) {
+            $validated['password'] = Hash::make($validated['password']);
+        } else {
+            unset($validated['password']);
         }
 
         $user->update($validated);

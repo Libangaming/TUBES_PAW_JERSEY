@@ -11,7 +11,7 @@
     </form>
     <div class="d-flex gap-2">
         <a href="{{ route('admin.reports', array_merge(request()->query(), ['export' => 'excel'])) }}" class="btn btn-sm btn-success rounded-0">
-            <i class="bi bi-file-earmark-excel me-1"></i> Export Excel (.xls)
+            <i class="bi bi-file-earmark-excel me-1"></i> Export Excel (CSV)
         </a>
         <a href="{{ route('admin.reports', array_merge(request()->query(), ['export' => 'pdf'])) }}" target="_blank" class="btn btn-sm btn-danger rounded-0">
             <i class="bi bi-file-earmark-pdf me-1"></i> Export / Cetak PDF

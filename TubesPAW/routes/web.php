@@ -49,6 +49,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('/orders/{id}/reject', [AdminController::class, 'rejectOrder'])->name('orders.reject');
     Route::post('/orders/{id}/progress', [AdminController::class, 'updateProgress'])->name('orders.progress');
     Route::post('/orders/{id}/ship', [AdminController::class, 'shipOrder'])->name('orders.ship');
+    Route::post('/orders/{id}/complete', [AdminController::class, 'completeOrder'])->name('orders.complete');
     Route::delete('/orders/{id}', [AdminController::class, 'destroyOrder'])->name('orders.destroy');
 
     Route::get('/products', [AdminController::class, 'products'])->name('products');

@@ -142,6 +142,10 @@
                             <a href="https://wa.me/{{ $o->formatted_whatsapp }}?text={{ $waShipping }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success rounded-0">
                                 <i class="bi bi-whatsapp me-1"></i> Kirim Update WA
                             </a>
+                            <form action="{{ route('admin.orders.complete', $o->id) }}" method="POST" onsubmit="return confirm('Tandai pesanan {{ $o->order_code }} selesai?');">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-primary rounded-0 w-100">Selesaikan Pesanan</button>
+                            </form>
                         @endif
 
                         @if($o->status === 'ready_to_ship')

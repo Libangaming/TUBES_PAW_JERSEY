@@ -56,7 +56,28 @@
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center mt-4">                        
+                    <div class="border-top mt-4 pt-4">
+                        <h2 class="h5 fw-bold mb-1">GANTI PASSWORD</h2>
+                        <p class="small text-muted-ht mb-3">Kosongkan jika tidak ingin mengganti password.</p>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="currentPassword" class="form-label small fw-bold">PASSWORD SAAT INI</label>
+                                <input type="password" id="currentPassword" name="current_password" class="form-control form-control-ht" autocomplete="current-password">
+                                @error('current_password')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="newPassword" class="form-label small fw-bold">PASSWORD BARU</label>
+                                <input type="password" id="newPassword" name="password" class="form-control form-control-ht" minlength="8" autocomplete="new-password">
+                                @error('password')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="newPasswordConfirmation" class="form-label small fw-bold">KONFIRMASI PASSWORD BARU</label>
+                                <input type="password" id="newPasswordConfirmation" name="password_confirmation" class="form-control form-control-ht" minlength="8" autocomplete="new-password">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-4">
                         <button type="submit" class="btn btn-ht-primary">SIMPAN PROFIL</button>
                     </div>
                 </form>

@@ -224,10 +224,15 @@
                                 <li><span class="dropdown-item-text small text-muted">{{ Auth::user()->email }}</span></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="{{ route('profile.edit') }}"><i class="bi bi-person-gear me-2"></i>Edit Profil</a></li>
+                                <li class="px-3 py-2">
+                                    <form action="{{ route('logout') }}" method="POST" class="m-0 d-flex justify-content-center">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-ht-primary py-1 px-3 w-100">Logout</button>
+                                    </form>
+                                </li>
                                 <li><span class="dropdown-item-text small">{{ Auth::user()->isAdmin() ? 'Administrator' : 'Customer' }}</span></li>
                             </ul>
                         </div>
-                        <form action="{{ route('logout') }}" method="POST" class="m-0">@csrf<button class="btn btn-sm btn-ht-primary py-1 px-3">Logout</button></form>
                     @else
                         <a href="{{ route('login') }}" class="btn btn-sm btn-ht-outline py-1 px-3">Login</a>
                         <a href="{{ route('register') }}" class="btn btn-sm btn-ht-primary py-1 px-3">Daftar</a>

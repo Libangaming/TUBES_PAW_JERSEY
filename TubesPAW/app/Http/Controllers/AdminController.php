@@ -209,6 +209,20 @@ class AdminController extends Controller
         return back()->with('success', 'Resi tersimpan dan status diubah menjadi Dikirim!');
     }
 
+    public function completeOrder($id)
+    {
+        abort_unless(Auth::user()->isAdmin(), 403);
+        $order = Order::findOrFail($id);
+
+        if ($order->status !== 'shipped') {
+            return back()->with('error', 'Pesanan hanya dapat diselesaikan setelah dikirim.');
+        }
+
+        $order->update(['status' => 'completed']);
+
+        return back()->with('success', 'Pesanan berhasil ditandai selesai.');
+    }
+
     public function destroyOrder($id)
     {
         abort_unless(Auth::user()->isAdmin(), 403);
@@ -356,10 +370,47 @@ class AdminController extends Controller
         if ($request->query('export') === 'excel') {
             $orders = (clone $query)->get();
 
-            return response()
-                ->view('admin.report_export_excel', compact('orders', 'totalOmzet', 'totalPiutang'))
-                ->header('Content-Type', 'application/vnd.ms-excel')
-                ->header('Content-Disposition', 'attachment; filename="Laporan_Penjualan_HoopsThreads_' . date('Ymd') . '.xls"');
+            return response()->streamDownload(function () use ($orders, $totalOmzet, $totalPiutang): void {
+                $output = fopen('php://output', 'w');
+                if ($output === false) {
+                    throw new \RuntimeException('Tidak dapat membuat file laporan.');
+                }
+
+                if (fwrite($output, "\xEF\xBB\xBF") === false) {
+                    throw new \RuntimeException('Tidak dapat menulis file laporan.');
+                }
+
+                $writeRow = static function (array $row) use ($output): void {
+                    if (fputcsv($output, $row, ';', '"', '', "\r\n") === false) {
+                        throw new \RuntimeException('Tidak dapat menulis baris laporan.');
+                    }
+                };
+                $escapeText = static function (?string $value): string {
+                    $value ??= '';
+
+                    return preg_match('/^[\t\r\n ]*[=+\-@]/', $value) === 1 ? "'" . $value : $value;
+                };
+
+                $writeRow(['LAPORAN PENJUALAN HOOPS & THREADS']);
+                $writeRow(['Tanggal', 'Kode Order', 'Customer', 'Tipe Order', 'Metode Bayar', 'Nominal Masuk', 'Sisa Tagihan']);
+
+                foreach ($orders as $order) {
+                    $writeRow([
+                        $order->created_at->format('d-m-Y'),
+                        $escapeText($order->order_code),
+                        $escapeText($order->recipient_name),
+                        $escapeText(strtoupper($order->order_type)),
+                        $escapeText(strtoupper($order->payment_method)),
+                        number_format((float) $order->paid_amount, 2, ',', ''),
+                        number_format((float) $order->remaining_amount, 2, ',', ''),
+                    ]);
+                }
+
+                $writeRow(['', '', '', '', 'TOTAL', number_format((float) $totalOmzet, 2, ',', ''), number_format((float) $totalPiutang, 2, ',', '')]);
+                fclose($output);
+            }, 'Laporan_Penjualan_HoopsThreads_' . date('Ymd') . '.csv', [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
         }
 
         if ($request->query('export') === 'pdf') {
