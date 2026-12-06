@@ -20,7 +20,7 @@
                 </div>
             </div>
             <div class="col-lg-6 gs-hero-stagger">
-                <div class="p-5 text-center text-white" style="background: linear-gradient(135deg, #24070D 0%, #800020 100%); min-height: 440px; display:flex; flex-direction:column; justify-content:center;">
+                <div class="p-5 text-center text-white ht-hero-card" style="background: linear-gradient(135deg, #24070D 0%, #800020 100%); display:flex; flex-direction:column; justify-content:center;">
                     <div class="border border-light d-inline-block mx-auto px-3 py-1 mb-3 small">EST. 2021 • COURTSIDE ATELIER</div>
                     <h2 class="display-4 fw-bold">GAME DAY ESSENTIALS</h2>
                     <p class="opacity-75 mb-4">Ready-to-wear Jerseys & Full Custom Team Kits</p>
@@ -51,9 +51,9 @@
         <div class="row g-4 gs-stagger-group">
             @foreach($featuredProducts as $prod)
             <div class="col-md-4 gs-stagger-item">
-                <div class="bg-white border h-100 d-flex flex-column ht-card">
-                    <div class="position-relative overflow-hidden" style="height: 220px; background-color: {{ $prod->color_hex }};">
-                        @if($prod->badge)<span class="badge bg-warning text-dark rounded-0 position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $prod->badge }}</span>@endif
+                <div class="card bg-white border h-100 d-flex flex-column ht-card ht-product-card overflow-hidden">
+                    <div class="card-img-top position-relative overflow-hidden ht-product-thumb" style="background-color: {{ $prod->color_hex }};">
+                        @if($prod->badge)<span class="badge bg-warning text-dark position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $prod->badge }}</span>@endif
                         @if($prod->image_path)
                             <img src="{{ asset('storage/' . $prod->image_path) }}" alt="{{ $prod->name }}" class="w-100 h-100" style="object-fit: cover;">
                         @else
@@ -63,10 +63,10 @@
                             </div>
                         @endif
                     </div>
-                    <div class="p-4 flex-grow-1 d-flex flex-column justify-content-between">
+                    <div class="card-body p-4 flex-grow-1 d-flex flex-column justify-content-between">
                         <div>
-                            <h5 class="font-display mb-1">{{ $prod->name }}</h5>
-                            <p class="small text-muted-ht">{{ Str::limit($prod->description, 75) }}</p>
+                            <h5 class="card-title font-display mb-1">{{ $prod->name }}</h5>
+                            <p class="card-text small text-muted-ht">{{ Str::limit($prod->description, 75) }}</p>
                         </div>
                         <div class="d-flex justify-content-between align-items-center pt-3 border-top">
                             <span class="fw-bold">Rp {{ number_format($prod->price, 0, ',', '.') }}</span>

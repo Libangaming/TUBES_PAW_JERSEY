@@ -4,23 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Models\CustomDesignTemplate;
 use App\Models\Order;
+use App\Models\OrderCheckout;
+use App\Models\OrderCustomDesign;
 use App\Models\OrderItem;
+use App\Models\OrderPayment;
+use App\Models\OrderProgress;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use ZipArchive;
 
 class ShopController extends Controller
 {
-    // Halaman Gabungan: Katalog Produk & Builder Custom Jersey
     public function catalog(Request $request)
     {
         $query = Product::query();
         if ($request->filled('category') && $request->category !== 'All') {
             $query->where('category', $request->category);
         }
+
         $products = $query->latest()->paginate(9)->withQueryString();
-        $templates = CustomDesignTemplate::all();
+        $templates = CustomDesignTemplate::orderBy('id')->get();
 
         return view('shop.catalog', compact('products', 'templates'));
     }
@@ -28,10 +34,10 @@ class ShopController extends Controller
     public function productDetail($id)
     {
         $product = Product::findOrFail($id);
+
         return view('shop.product_detail', compact('product'));
     }
 
-    // Keranjang Belanja (Session Cart untuk Produk Reguler)
     public function cart(Request $request)
     {
         $cart = session()->get('cart', []);
@@ -54,11 +60,11 @@ class ShopController extends Controller
         } else {
             $cart[$key] = [
                 'product_id' => $product->id,
-                'name'       => $product->name,
-                'price'      => $product->price,
-                'size'       => $size,
-                'quantity'   => $qty,
-                'color_hex'  => $product->color_hex,
+                'name' => $product->name,
+                'price' => $product->price,
+                'size' => $size,
+                'quantity' => $qty,
+                'color_hex' => $product->color_hex,
             ];
         }
         session()->put('cart', $cart);
@@ -71,10 +77,68 @@ class ShopController extends Controller
         $cart = session()->get('cart', []);
         unset($cart[$key]);
         session()->put('cart', $cart);
+
         return back()->with('success', 'Item dihapus dari keranjang.');
     }
 
-    // Halaman Checkout Terpadu (Bisa dari Cart Reguler atau langsung dari Form Custom Jersey)
+    public function downloadPlayerTemplate()
+    {
+        $xlsxBinary = $this->generatePlayerExcelTemplate();
+
+        return response($xlsxBinary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="Template_Data_Pemain_HoopsThreads.xlsx"',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    public function prepareCustomCheckout(Request $request)
+    {
+        $validated = $request->validate([
+            'sport' => 'required|string|max:30',
+            'jersey_type' => 'required|string|max:100',
+            'team_name' => 'required|string|max:50',
+            'custom_design_template_id' => 'required|exists:custom_design_templates,id',
+            'uploaded_design' => 'nullable|file|mimes:jpg,jpeg,png,pdf,svg|max:5120',
+            'player_list' => 'required|file|mimes:pdf,xlsx,xls,csv,jpg,jpeg,png|max:5120',
+            'custom_qty' => 'required|integer|min:1|max:500',
+            'custom_description' => 'nullable|string|max:500',
+        ]);
+
+        $filePath = null;
+        if ($request->hasFile('uploaded_design')) {
+            $filePath = $request->file('uploaded_design')->store('custom_designs', 'public');
+        }
+
+        $playerListPath = null;
+        if ($request->hasFile('player_list')) {
+            $playerListPath = $request->file('player_list')->store('custom_rosters', 'public');
+        }
+
+        $template = CustomDesignTemplate::findOrFail($validated['custom_design_template_id']);
+        $unitPrice = (float) $template->base_price;
+
+        $draft = [
+            'sport' => $validated['sport'],
+            'jersey_type' => $validated['jersey_type'],
+            'team_name' => $validated['team_name'],
+            'custom_design_template_id' => $template->id,
+            'template_name' => $template->name,
+            'sleeve_type' => $template->sleeve_type,
+            'fit_type' => $template->fit_type,
+            'uploaded_design_path' => $filePath,
+            'player_list_path' => $playerListPath,
+            'custom_qty' => (int) $validated['custom_qty'],
+            'custom_description' => $validated['custom_description'] ?? null,
+            'unit_price' => $unitPrice,
+            'subtotal' => $unitPrice * (int) $validated['custom_qty'],
+        ];
+
+        session()->put('custom_draft', $draft);
+
+        return redirect()->route('shop.checkout', ['type' => 'custom']);
+    }
+
     public function checkout(Request $request)
     {
         $type = $request->query('type', 'regular');
@@ -93,97 +157,89 @@ class ShopController extends Controller
         return view('shop.checkout', compact('type', 'cart', 'cartItems', 'customDraft'));
     }
 
-    // Simpan Draft Custom Jersey ke Session lalu arahkan ke Checkout
-    public function prepareCustomCheckout(Request $request)
-    {
-        $validated = $request->validate([
-            'sport'                     => 'required|string',
-            'jersey_type'               => 'required|string',
-            'team_name'                 => 'required|string|max:50',
-            'base_color'                => 'required|string',
-            'custom_design_template_id' => 'nullable|exists:custom_design_templates,id',
-            'uploaded_design'           => 'nullable|file|mimes:jpg,jpeg,png,pdf,svg|max:5120',
-            'player_list'               => 'required|file|mimes:pdf,xlsx,xls,csv,jpg,jpeg,png|max:5120',
-            'custom_qty'                => 'required|integer|min:1|max:500',
-        ]);
-
-        $filePath = null;
-        if ($request->hasFile('uploaded_design')) {
-            $filePath = $request->file('uploaded_design')->store('custom_designs', 'public');
-        }
-
-        $playerListPath = null;
-        if ($request->hasFile('player_list')) {
-            $playerListPath = $request->file('player_list')->store('custom_rosters', 'public');
-        }
-
-        $unitPrice = 425000;
-        if (!empty($validated['custom_design_template_id'])) {
-            $tpl = CustomDesignTemplate::find($validated['custom_design_template_id']);
-            if ($tpl) $unitPrice = $tpl->base_price;
-        }
-
-        $validated['uploaded_design_path'] = $filePath;
-        $validated['player_list_path'] = $playerListPath;
-        $validated['unit_price'] = $unitPrice;
-        $validated['subtotal'] = $unitPrice * $validated['custom_qty'];
-        unset($validated['uploaded_design'], $validated['player_list']);
-
-        session()->put('custom_draft', $validated);
-
-        return redirect()->route('shop.checkout', ['type' => 'custom']);
-    }
-
-    // Proses Finalisasi Order -> Buat Invoice (QRIS / Transfer)
     public function processOrder(Request $request)
     {
         $validated = $request->validate([
-            'order_type'       => 'required|in:regular,custom',
-            'recipient_name'   => 'required|string|max:100',
-            'whatsapp_number'  => 'required|string|max:20',
+            'order_type' => 'required|in:regular,custom',
+            'recipient_name' => 'required|string|max:100',
+            'whatsapp_number' => ['required', 'regex:/^[0-9]+$/', 'min:9', 'max:15'],
             'shipping_address' => 'required|string|max:300',
-            'city'             => 'required|string|max:100',
-            'payment_method'   => 'required|in:qris,transfer',
-            'payment_scheme'   => 'required|in:full_payment,dp_50',
+            'payment_method' => 'required|in:qris,transfer',
+            'payment_scheme' => 'required|in:full_payment,dp_50',
+        ], [
+            'whatsapp_number.regex' => 'Nomor WhatsApp hanya boleh diisi angka.',
         ]);
-
-        $orderCode = 'HTC-' . rand(100000, 999999);
 
         if ($validated['order_type'] === 'regular') {
             $cart = session()->get('cart', []);
-            $subtotal = collect($cart)->sum(fn($i) => $i['price'] * $i['quantity']);
-            $shipping = $subtotal >= 750000 ? 0 : 25000;
-            $grandTotal = $subtotal + $shipping;
-
-            $order = Order::create([
-                'order_code'       => $orderCode,
-                'user_id'          => Auth::id(),
-                'order_type'       => 'regular',
-                'recipient_name'   => $validated['recipient_name'],
-                'whatsapp_number'  => $validated['whatsapp_number'],
-                'shipping_address' => $validated['shipping_address'],
-                'city'             => $validated['city'],
-                'shipping_cost'    => $shipping,
-                'subtotal'         => $subtotal,
-                'grand_total'      => $grandTotal,
-                'payment_method'   => $validated['payment_method'],
-                'payment_scheme'   => 'full_payment',
-                'remaining_amount' => $grandTotal,
-                'status'           => 'waiting_payment',
-            ]);
-
-            foreach ($cart as $item) {
-                OrderItem::create([
-                    'order_id'   => $order->id,
-                    'product_id' => $item['product_id'],
-                    'size'       => $item['size'],
-                    'quantity'   => $item['quantity'],
-                    'price'      => $item['price'],
-                ]);
-                Product::where('id', $item['product_id'])->decrement('stock', $item['quantity']);
+            if (empty($cart)) {
+                return redirect()->route('shop.catalog')->with('error', 'Keranjang belanjamu masih kosong.');
             }
-            session()->forget('cart');
         } else {
+            $draft = session()->get('custom_draft');
+            if (empty($draft)) {
+                return redirect()->route('shop.catalog', ['tab' => 'custom'])->with('error', 'Draft custom jersey tidak ditemukan.');
+            }
+        }
+
+        $orderCode = 'HTC-' . random_int(100000, 999999);
+
+        $order = DB::transaction(function () use ($validated, $orderCode) {
+            if ($validated['order_type'] === 'regular') {
+                $cart = session()->get('cart', []);
+                $subtotal = collect($cart)->sum(fn ($i) => $i['price'] * $i['quantity']);
+                $shipping = $subtotal >= 750000 ? 0 : 25000;
+                $grandTotal = $subtotal + $shipping;
+
+                $order = Order::create([
+                    'order_code' => $orderCode,
+                    'user_id' => Auth::id(),
+                    'order_type' => 'regular',
+                    'subtotal' => $subtotal,
+                    'shipping_cost' => $shipping,
+                    'grand_total' => $grandTotal,
+                    'status' => 'waiting_payment',
+                ]);
+
+                OrderCheckout::create([
+                    'order_id' => $order->id,
+                    'recipient_name' => $validated['recipient_name'],
+                    'whatsapp_number' => $validated['whatsapp_number'],
+                    'shipping_address' => $validated['shipping_address'],
+                ]);
+
+                OrderPayment::create([
+                    'order_id' => $order->id,
+                    'payment_method' => $validated['payment_method'],
+                    'payment_scheme' => 'full_payment',
+                    'payment_status' => 'unpaid',
+                    'paid_amount' => 0,
+                    'remaining_amount' => $grandTotal,
+                ]);
+
+                OrderProgress::create([
+                    'order_id' => $order->id,
+                    'stage_code' => 'menunggu_pembayaran',
+                    'stage_label' => 'Menunggu Pembayaran',
+                    'stage_step' => 0,
+                ]);
+
+                foreach ($cart as $item) {
+                    OrderItem::create([
+                        'order_id' => $order->id,
+                        'product_id' => $item['product_id'],
+                        'size' => $item['size'],
+                        'quantity' => $item['quantity'],
+                        'price' => $item['price'],
+                    ]);
+                    Product::where('id', $item['product_id'])->decrement('stock', $item['quantity']);
+                }
+
+                session()->forget('cart');
+
+                return $order;
+            }
+
             $draft = session()->get('custom_draft');
             $subtotal = $draft['subtotal'];
             $shipping = $subtotal >= 750000 ? 0 : 25000;
@@ -191,100 +247,192 @@ class ShopController extends Controller
             $isDp = $validated['payment_scheme'] === 'dp_50';
 
             $order = Order::create([
-                'order_code'                => $orderCode,
-                'user_id'                   => Auth::id(),
-                'order_type'                => 'custom',
-                'recipient_name'            => $validated['recipient_name'],
-                'whatsapp_number'           => $validated['whatsapp_number'],
-                'shipping_address'          => $validated['shipping_address'],
-                'city'                      => $validated['city'],
-                'shipping_cost'             => $shipping,
-                'custom_design_template_id' => $draft['custom_design_template_id'] ?? null,
-                'sport'                     => $draft['sport'],
-                'jersey_type'               => $draft['jersey_type'],
-                'team_name'                 => strtoupper($draft['team_name']),
-                'base_color'                => $draft['base_color'],
-                'custom_qty'                => $draft['custom_qty'],
-                'uploaded_design_path'      => $draft['uploaded_design_path'] ?? null,
-                'player_list_path'          => $draft['player_list_path'] ?? null,
-                'subtotal'                  => $subtotal,
-                'grand_total'               => $grandTotal,
-                'payment_method'            => $validated['payment_method'],
-                'payment_scheme'            => $validated['payment_scheme'],
-                'remaining_amount'          => $isDp ? ($grandTotal * 0.5) : $grandTotal,
-                'status'                    => 'waiting_admin_approval',
+                'order_code' => $orderCode,
+                'user_id' => Auth::id(),
+                'order_type' => 'custom',
+                'subtotal' => $subtotal,
+                'shipping_cost' => $shipping,
+                'grand_total' => $grandTotal,
+                'status' => 'waiting_admin_approval',
             ]);
+
+            OrderCheckout::create([
+                'order_id' => $order->id,
+                'recipient_name' => $validated['recipient_name'],
+                'whatsapp_number' => $validated['whatsapp_number'],
+                'shipping_address' => $validated['shipping_address'],
+            ]);
+
+            OrderPayment::create([
+                'order_id' => $order->id,
+                'payment_method' => $validated['payment_method'],
+                'payment_scheme' => $validated['payment_scheme'],
+                'payment_status' => 'unpaid',
+                'paid_amount' => 0,
+                'remaining_amount' => $isDp ? ($grandTotal * 0.5) : $grandTotal,
+            ]);
+
+            OrderProgress::create([
+                'order_id' => $order->id,
+                'stage_code' => 'menunggu_approval',
+                'stage_label' => 'Menunggu Approval Desain',
+                'stage_step' => 0,
+            ]);
+
+            OrderCustomDesign::create([
+                'order_id' => $order->id,
+                'custom_design_template_id' => $draft['custom_design_template_id'] ?? null,
+                'sport' => $draft['sport'],
+                'jersey_type' => $draft['jersey_type'],
+                'sleeve_type' => $draft['sleeve_type'] ?? null,
+                'fit_type' => $draft['fit_type'] ?? null,
+                'team_name' => strtoupper($draft['team_name']),
+                'custom_qty' => $draft['custom_qty'],
+                'custom_description' => $draft['custom_description'] ?? null,
+                'uploaded_design_path' => $draft['uploaded_design_path'] ?? null,
+                'player_list_path' => $draft['player_list_path'] ?? null,
+            ]);
+
             session()->forget('custom_draft');
-        }
+
+            return $order;
+        });
 
         return redirect()->route('shop.invoice', $order->order_code)
             ->with('success', 'Pesanan berhasil dibuat! Silakan cek detail invoice.');
     }
 
-    // Halaman Invoice (QRIS / Transfer), Upload Bukti, Revisi & Tracking Order
     public function invoice($orderCode)
     {
-        $order = Order::with(['items.product', 'template'])->where('order_code', $orderCode)->firstOrFail();
-        if (Auth::user()->role !== 'admin' && $order->user_id !== Auth::id()) abort(403);
+        $order = Order::with([
+            'user',
+            'checkout',
+            'payment',
+            'progress',
+            'customDesign.template',
+            'items.product',
+        ])->where('order_code', $orderCode)->firstOrFail();
+
+        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+            abort(403);
+        }
+
         return view('shop.invoice', compact('order'));
     }
 
     public function uploadPayment(Request $request, $orderCode)
     {
-        $order = Order::where('order_code', $orderCode)->firstOrFail();
-        $request->validate(['payment_proof' => 'required|image|mimes:jpg,jpeg,png|max:4096']);
-
-        $path = $request->file('payment_proof')->store('payment_proofs', 'public');
-        $isDp = $order->payment_scheme === 'dp_50' && $order->payment_status === 'unpaid';
-
-        if ($order->payment_status === 'unpaid') {
-            $paidNow = $isDp ? ($order->grand_total * 0.5) : $order->grand_total;
-            $order->update([
-                'payment_proof_path'  => $path,
-                'payment_status'      => $isDp ? 'dp_verified' : 'paid_in_full',
-                'paid_amount'         => $paidNow,
-                'remaining_amount'    => $order->grand_total - $paidNow,
-                'status'              => 'in_production',
-                'production_progress' => $order->order_type === 'custom' ? 10 : 50,
-            ]);
-        } else {
-            // Pelunasan sisa 50%
-            $order->update([
-                'final_proof_path' => $path,
-                'payment_status'   => 'paid_in_full',
-                'paid_amount'      => $order->grand_total,
-                'remaining_amount' => 0,
-                'status'           => 'in_production',
-            ]);
+        $order = Order::with(['payment', 'progress'])->where('order_code', $orderCode)->firstOrFail();
+        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+            abort(403);
         }
+
+        $request->validate(['payment_proof' => 'required|image|mimes:jpg,jpeg,png|max:4096']);
+        $path = $request->file('payment_proof')->store('payment_proofs', 'public');
+
+        DB::transaction(function () use ($order, $path) {
+            $payment = $order->payment;
+            $isDp = $payment->payment_scheme === 'dp_50' && $payment->payment_status === 'unpaid';
+
+            if ($payment->payment_status === 'unpaid') {
+                $paidNow = $isDp ? ($order->grand_total * 0.5) : $order->grand_total;
+                $payment->update([
+                    'payment_proof_path' => $path,
+                    'payment_status' => $isDp ? 'dp_verified' : 'paid_in_full',
+                    'paid_amount' => $paidNow,
+                    'remaining_amount' => $order->grand_total - $paidNow,
+                    'paid_at' => $isDp ? null : now(),
+                ]);
+
+                $order->update(['status' => 'in_production']);
+
+                if ($order->order_type === 'custom') {
+                    // Step pertama setelah customer bayar: Pembuatan Sampel
+                    $order->progress->update([
+                        'stage_code' => 'buat_sampel',
+                        'stage_label' => Order::PRODUCTION_STAGES['buat_sampel']['label'],
+                        'stage_step' => 0,
+                    ]);
+                } else {
+                    $order->progress->update([
+                        'stage_code' => 'finishing_packing',
+                        'stage_label' => Order::PRODUCTION_STAGES['finishing_packing']['label'],
+                        'stage_step' => 7,
+                    ]);
+                }
+            } else {
+                // Pelunasan sisa 50% sebelum proses Printing
+                $payment->update([
+                    'final_proof_path' => $path,
+                    'payment_status' => 'paid_in_full',
+                    'paid_amount' => $order->grand_total,
+                    'remaining_amount' => 0,
+                    'paid_at' => now(),
+                ]);
+
+                $order->update(['status' => 'in_production']);
+            }
+        });
 
         return back()->with('success', 'Bukti pembayaran berhasil dikirim!');
     }
 
     public function requestRevision(Request $request, $orderCode)
     {
-        $order = Order::where('order_code', $orderCode)->firstOrFail();
+        $order = Order::with(['customDesign', 'progress'])->where('order_code', $orderCode)->firstOrFail();
+        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+            abort(403);
+        }
+
         $request->validate(['revision_notes' => 'required|string|max:1000']);
 
-        $order->update([
-            'status'         => 'revision_requested',
-            'revision_notes' => $request->revision_notes,
-            'revision_count' => $order->revision_count + 1,
-        ]);
+        DB::transaction(function () use ($order, $request) {
+            $order->update(['status' => 'revision_requested']);
+            if ($order->customDesign) {
+                $order->customDesign->update([
+                    'revision_notes' => $request->revision_notes,
+                    'revision_count' => $order->customDesign->revision_count + 1,
+                ]);
+            }
+            if ($order->progress) {
+                $order->progress->update([
+                    'stage_code' => 'menunggu_approval',
+                    'stage_label' => 'Revisi Desain Diajukan',
+                    'stage_step' => 0,
+                ]);
+            }
+        });
 
         return back()->with('success', 'Permintaan revisi desain terkirim ke Admin.');
     }
 
     public function confirmReceived($orderCode)
     {
-        $order = Order::where('order_code', $orderCode)->firstOrFail();
+        $order = Order::with('progress')->where('order_code', $orderCode)->firstOrFail();
+        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+            abort(403);
+        }
+
         $order->update(['status' => 'completed']);
+        if ($order->progress) {
+            $order->progress->update([
+                'stage_code' => 'pengiriman',
+                'stage_label' => '8. Pengiriman (Diterima)',
+                'stage_step' => 8,
+            ]);
+        }
+
         return back()->with('success', 'Pesanan selesai! Terima kasih telah berbelanja.');
     }
 
     public function myOrders()
     {
-        $orders = Order::where('user_id', Auth::id())->latest()->paginate(10)->withQueryString();
+        $orders = Order::with(['payment', 'progress', 'customDesign'])
+            ->where('user_id', Auth::id())
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
         return view('shop.my_orders', compact('orders'));
     }
 
@@ -300,5 +448,130 @@ class ShopController extends Controller
             $currentPage,
             ['path' => $request->url(), 'query' => $request->query()]
         );
+    }
+
+    private function generatePlayerExcelTemplate(): string
+    {
+        $rows = [
+            ['NO', 'Nama Punggung', 'No-Punggung', 'Ukuran Baju'],
+            [1, 'ADITYA', 23, 'L'],
+            [2, 'PRATAMA', '07', 'XL'],
+            [3, 'RAFA', 11, 'M'],
+        ];
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'ht_tpl_');
+        $zip = new ZipArchive();
+        if ($zip->open($tmpFile, ZipArchive::OVERWRITE | ZipArchive::CREATE) !== true) {
+            throw new \RuntimeException('Gagal membuat template Excel.');
+        }
+
+        $cellXml = '';
+        $colLetters = ['A', 'B', 'C', 'D'];
+        foreach ($rows as $rowIndex => $rowValues) {
+            $excelRow = $rowIndex + 1;
+            $styleId = $rowIndex === 0 ? ' s="1"' : ' s="2"';
+            $cellXml .= "<row r=\"{$excelRow}\">";
+            foreach ($rowValues as $colIndex => $value) {
+                $ref = $colLetters[$colIndex] . $excelRow;
+                if (is_int($value)) {
+                    $cellXml .= "<c r=\"{$ref}\"{$styleId}><v>{$value}</v></c>";
+                } else {
+                    $escaped = htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+                    $cellXml .= "<c r=\"{$ref}\" t=\"inlineStr\"{$styleId}><is><t>{$escaped}</t></is></c>";
+                }
+            }
+            $cellXml .= '</row>';
+        }
+
+        $sheetXml = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <cols>
+    <col min="1" max="1" width="8" customWidth="1"/>
+    <col min="2" max="2" width="26" customWidth="1"/>
+    <col min="3" max="3" width="16" customWidth="1"/>
+    <col min="4" max="4" width="16" customWidth="1"/>
+  </cols>
+  <sheetData>{$cellXml}</sheetData>
+</worksheet>
+XML;
+
+        $stylesXml = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="2">
+    <font><sz val="11"/><name val="Calibri"/></font>
+    <font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF800020"/><bgColor indexed="64"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFD0D7DE"/></left>
+      <right style="thin"><color rgb="FFD0D7DE"/></right>
+      <top style="thin"><color rgb="FFD0D7DE"/></top>
+      <bottom style="thin"><color rgb="FFD0D7DE"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="3">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+  </cellXfs>
+</styleSheet>
+XML;
+
+        $contentTypes = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>
+XML;
+
+        $rootRels = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>
+XML;
+
+        $workbookXml = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="Data Pemain" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>
+XML;
+
+        $workbookRels = <<<XML
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>
+XML;
+
+        $zip->addFromString('[Content_Types].xml', $contentTypes);
+        $zip->addFromString('_rels/.rels', $rootRels);
+        $zip->addFromString('xl/workbook.xml', $workbookXml);
+        $zip->addFromString('xl/_rels/workbook.xml.rels', $workbookRels);
+        $zip->addFromString('xl/styles.xml', $stylesXml);
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+        $zip->close();
+
+        $binary = file_get_contents($tmpFile);
+        @unlink($tmpFile);
+
+        return $binary === false ? '' : $binary;
     }
 }

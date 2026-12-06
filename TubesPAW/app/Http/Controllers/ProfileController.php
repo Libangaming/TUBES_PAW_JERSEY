@@ -11,7 +11,7 @@ class ProfileController extends Controller
 {
     public function edit()
     {
-        if (Auth::user()->is_admin) {
+        if (Auth::user()->isAdmin()) {
             return redirect()->route('admin.profile');
         }
 
@@ -22,18 +22,21 @@ class ProfileController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
-        if ($user->is_admin) {
+        if ($user->isAdmin()) {
             return redirect()->route('admin.profile');
         }
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
-            'whatsapp_number' => 'nullable|string|max:20',
+            'whatsapp_number' => ['nullable', 'regex:/^[0-9]+$/', 'min:9', 'max:15'],
             'address' => 'nullable|string|max:255',
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'current_password' => 'nullable|string|required_with:password|current_password',
             'password' => 'nullable|string|min:8|confirmed',
+        ], [
+            'whatsapp_number.regex' => 'Nomor HP/WhatsApp hanya boleh diisi angka.',
         ]);
+
         unset($validated['profile_photo'], $validated['current_password']);
         $oldPhotoPath = $user->profile_photo_path;
 

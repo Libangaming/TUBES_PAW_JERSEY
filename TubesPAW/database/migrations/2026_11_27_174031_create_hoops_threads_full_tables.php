@@ -49,22 +49,19 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->timestamps();
         });
-
-        // 3. Tabel Transaksi Terpadu (Order Katalog & Custom Jersey)
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->string('order_code')->unique();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->enum('order_type', ['regular', 'custom'])->default('regular');
 
-            // Info Pengiriman & Kontak
+            // Info customer
             $table->string('recipient_name');
             $table->string('whatsapp_number', 20);
             $table->text('shipping_address');
             $table->string('city', 100);
             $table->decimal('shipping_cost', 12, 2)->default(0);
 
-            // Khusus Custom Design (Nullable jika order regular)
             $table->foreignId('custom_design_template_id')->nullable()->constrained('custom_design_templates')->nullOnDelete();
             $table->string('sport', 30)->nullable();
             $table->string('jersey_type', 60)->nullable();
@@ -78,7 +75,7 @@ return new class extends Migration
             $table->text('revision_notes')->nullable();
             $table->integer('revision_count')->default(0);
 
-            // Pembayaran (QRIS / Transfer & Skema DP 50% / Lunas)
+            // Pembayaran
             $table->decimal('subtotal', 12, 2);
             $table->decimal('grand_total', 12, 2);
             $table->enum('payment_method', ['qris', 'transfer'])->default('qris');
@@ -89,7 +86,7 @@ return new class extends Migration
             $table->string('payment_proof_path')->nullable();
             $table->string('final_proof_path')->nullable();
 
-            // Status Pengerjaan & Pengiriman
+            // Status progres
             $table->string('status', 40)->default('waiting_payment');
             $table->unsignedTinyInteger('production_progress')->default(0);
             $table->string('courier_name', 50)->nullable();

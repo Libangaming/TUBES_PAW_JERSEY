@@ -11,10 +11,18 @@
                 <div class="bg-white border p-4 mb-4 ht-card gs-reveal">
                     <h5 class="font-display mb-3">1. ALAMAT PENGIRIMAN</h5>
                     <div class="row g-3">
-                        <div class="col-md-6"><label class="small fw-bold">NAMA PENERIMA</label><input type="text" name="recipient_name" class="form-control form-control-ht" value="{{ Auth::user()->name }}" required></div>
-                        <div class="col-md-6"><label class="small fw-bold">NO. WHATSAPP</label><input type="text" name="whatsapp_number" class="form-control form-control-ht" value="{{ Auth::user()->whatsapp_number }}" required></div>
-                        <div class="col-md-6"><label class="small fw-bold">KOTA / KABUPATEN</label><input type="text" name="city" class="form-control form-control-ht" placeholder="Bandung" required></div>
-                        <div class="col-12"><label class="small fw-bold">ALAMAT LENGKAP</label><textarea name="shipping_address" rows="2" class="form-control form-control-ht" required>{{ Auth::user()->address }}</textarea></div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">NAMA PENERIMA</label>
+                            <input type="text" name="recipient_name" class="form-control form-control-ht" value="{{ old('recipient_name', Auth::user()->name) }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">NO. WHATSAPP</label>
+                            <input type="text" name="whatsapp_number" inputmode="numeric" class="form-control form-control-ht" value="{{ old('whatsapp_number', Auth::user()->whatsapp_number) }}" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="small fw-bold">ALAMAT LENGKAP</label>
+                            <textarea name="shipping_address" rows="3" class="form-control form-control-ht" placeholder="Jalan, No. Rumah, Kecamatan, Kota/Kabupaten, Kode Pos" required>{{ old('shipping_address', Auth::user()->address) }}</textarea>
+                        </div>
                     </div>
                 </div>
 
@@ -41,7 +49,7 @@
                         <h6 class="font-display mt-4 mb-2">SKEMA PEMBAYARAN CUSTOM JERSEY</h6>
                         <div class="form-check border p-3 mb-2">
                             <input class="form-check-input" type="radio" name="payment_scheme" value="dp_50" id="sDp" checked>
-                            <label class="form-check-label" for="sDp"><strong>DP 50% di Awal</strong> (Sisa 50% dilunasi saat progres pengerjaan 50%)</label>
+                            <label class="form-check-label" for="sDp"><strong>DP 50% di Awal</strong> (Sisa 50% wajib dilunasi sebelum masuk tahap Printing sublimasi)</label>
                         </div>
                         <div class="form-check border p-3">
                             <input class="form-check-input" type="radio" name="payment_scheme" value="full_payment" id="sFull">
@@ -62,7 +70,8 @@
                 <div class="p-4" style="background: var(--dark); border: 1px solid rgba(128,0,32,0.15);">
                     <h5 class="font-display mb-3">ORDER SUMMARY</h5>
                     @if($type === 'custom')
-                        <div class="small mb-2"><strong>Custom Jersey:</strong> {{ strtoupper($customDraft['team_name']) }} ({{ $customDraft['custom_qty'] }} pcs)</div>
+                        <div class="small mb-1"><strong>Custom Jersey:</strong> {{ strtoupper($customDraft['team_name']) }} ({{ $customDraft['custom_qty'] }} pcs)</div>
+                        <div class="small text-muted-ht mb-2">{{ $customDraft['template_name'] ?? '-' }} • {{ $customDraft['sleeve_type'] ?? '' }} • {{ $customDraft['fit_type'] ?? '' }}</div>
                     @else
                         @foreach($cartItems as $c)
                             <div class="d-flex justify-content-between small mb-1"><span>{{ $c['name'] }} ({{ $c['size'] }}) x{{ $c['quantity'] }}</span><span>Rp {{ number_format($c['price']*$c['quantity'],0,',','.') }}</span></div>

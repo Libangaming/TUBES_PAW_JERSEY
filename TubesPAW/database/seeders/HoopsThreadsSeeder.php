@@ -13,16 +13,16 @@ class HoopsThreadsSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(['email' => 'admin@telkom.ac.id'], [
+        User::updateOrCreate(['email' => 'admin@gmail.com'], [
             'name' => 'Admin Hoops & Threads',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('admin123'),
             'role' => 'admin',
             'whatsapp_number' => '081234567890',
         ]);
 
-        User::updateOrCreate(['email' => 'customer@telkom.ac.id'], [
+        User::updateOrCreate(['email' => 'nabil@gmail.com'], [
             'name' => 'Nabil Aditya',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make('nabil123'),
             'role' => 'customer',
             'whatsapp_number' => '081298765432',
             'address' => 'Jl. Telekomunikasi No. 1, Bojongsoang, Kab. Bandung',
@@ -198,9 +198,66 @@ class HoopsThreadsSeeder extends Seeder
         }
 
         $templates = [
-            ['code' => 'TPL-A', 'name' => 'Template A - Classic Court', 'default_color' => '#800020', 'accent_color' => '#E45742', 'base_price' => 425000, 'description' => 'Side panel stripe klasik dengan kerah V-neck.'],
-            ['code' => 'TPL-B', 'name' => 'Template B - Pro Varsity', 'default_color' => '#141B41', 'accent_color' => '#AD3A05', 'base_price' => 440000, 'description' => 'Potongan bahu kontras ala liga kampus.'],
-            ['code' => 'TPL-C', 'name' => 'Template C - Street Culture', 'default_color' => '#AD3A05', 'accent_color' => '#800020', 'base_price' => 450000, 'description' => 'Desain minimalis modern dengan nomor besar.'],
+            [
+                'code' => 'TPL-A',
+                'name' => 'Classic Court - Short Sleeve',
+                'sleeve_type' => 'Short Sleeve',
+                'fit_type' => 'Regular Fit',
+                'default_color' => '#800020',
+                'accent_color' => '#E45742',
+                'base_price' => 425000,
+                'description' => 'Side panel stripe klasik lengan pendek dengan potongan Regular Fit.',
+            ],
+            [
+                'code' => 'TPL-B',
+                'name' => 'Classic Court - Long Sleeve',
+                'sleeve_type' => 'Long Sleeve',
+                'fit_type' => 'Regular Fit',
+                'default_color' => '#141B41',
+                'accent_color' => '#AD3A05',
+                'base_price' => 455000,
+                'description' => 'Paket klasik lengan panjang dengan manset rib rapi dan potongan Regular Fit.',
+            ],
+            [
+                'code' => 'TPL-C',
+                'name' => 'Pro Varsity - Sleeveless',
+                'sleeve_type' => 'Sleeveless',
+                'fit_type' => 'Regular Fit',
+                'default_color' => '#AD3A05',
+                'accent_color' => '#800020',
+                'base_price' => 415000,
+                'description' => 'Jersey basket tanpa lengan ala liga kampus dengan potongan Regular Fit.',
+            ],
+            [
+                'code' => 'TPL-D',
+                'name' => 'Pro Varsity - Short Sleeve',
+                'sleeve_type' => 'Short Sleeve',
+                'fit_type' => 'Loose Fit / Oversize',
+                'default_color' => '#14532D',
+                'accent_color' => '#F3E6D5',
+                'base_price' => 445000,
+                'description' => 'Potongan bahu kontras lengan pendek dengan siluet Loose Fit / Oversize.',
+            ],
+            [
+                'code' => 'TPL-E',
+                'name' => 'Street Culture - Long Sleeve',
+                'sleeve_type' => 'Long Sleeve',
+                'fit_type' => 'Loose Fit / Oversize',
+                'default_color' => '#212529',
+                'accent_color' => '#E45742',
+                'base_price' => 475000,
+                'description' => 'Gaya streetwear lengan panjang dengan potongan Loose Fit / Oversize.',
+            ],
+            [
+                'code' => 'TPL-F',
+                'name' => 'Street Culture - Sleeveless',
+                'sleeve_type' => 'Sleeveless',
+                'fit_type' => 'Loose Fit / Oversize',
+                'default_color' => '#4A0E1C',
+                'accent_color' => '#AD3A05',
+                'base_price' => 435000,
+                'description' => 'Desain minimalis tanpa lengan dengan potongan Loose Fit / Oversize.',
+            ],
         ];
         foreach ($templates as $t) CustomDesignTemplate::updateOrCreate(['code' => $t['code']], $t);
     }

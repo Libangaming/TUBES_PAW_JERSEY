@@ -1,23 +1,28 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\ShopController;
-use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ShopController;
+use Illuminate\Support\Facades\Route;
 
 // Home & Auth
 Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
-Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
 Route::post('/register', [AuthController::class, 'register'])->name('register.post');
+Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
+Route::post('/forgot-password', [AuthController::class, 'sendResetPasswordLink'])->name('password.email');
+Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Public Catalog & Custom Jersey Builder
 Route::get('/shop', [ShopController::class, 'catalog'])->name('shop.catalog');
 Route::get('/shop/product/{id}', [ShopController::class, 'productDetail'])->name('shop.product');
+Route::get('/custom-jersey/player-template', [ShopController::class, 'downloadPlayerTemplate'])->name('shop.custom.player-template');
 
 // Customer Protected Routes
 Route::middleware('auth')->group(function () {
@@ -44,7 +49,9 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
+
     Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
+    Route::get('/orders/{orderCode}/receipt', [AdminController::class, 'showOrderReceipt'])->name('orders.receipt');
     Route::post('/orders/{id}/approve', [AdminController::class, 'approveOrder'])->name('orders.approve');
     Route::post('/orders/{id}/reject', [AdminController::class, 'rejectOrder'])->name('orders.reject');
     Route::post('/orders/{id}/progress', [AdminController::class, 'updateProgress'])->name('orders.progress');

@@ -4,12 +4,12 @@
 <div class="container py-5">
     <div class="row g-5 align-items-center">
         <div class="col-md-6">
-            <div class="border position-relative overflow-hidden ht-card" style="background: {{ $product->color_hex }}; min-height: 420px;">
+            <div class="border position-relative overflow-hidden ht-card" style="background: {{ $product->color_hex }}; min-height: 320px;">
                 @if($product->badge)<span class="badge bg-warning text-dark rounded-0 position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $product->badge }}</span>@endif
                 @if($product->image_path)
-                    <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="w-100" style="height: 440px; object-fit: cover;">
+                    <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="w-100" style="height: 330px; object-fit: cover;">
                 @else
-                    <div class="p-5 text-center text-white d-flex flex-column justify-content-center" style="min-height: 420px;">
+                    <div class="p-5 text-center text-white d-flex flex-column justify-content-center" style="min-height: 320px;">
                         <div class="font-display display-1 fw-bold">H&T</div>
                         <div class="small">{{ $product->sku }} • {{ $product->category }}</div>
                     </div>

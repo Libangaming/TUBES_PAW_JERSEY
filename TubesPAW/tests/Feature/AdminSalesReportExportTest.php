@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\OrderCheckout;
+use App\Models\OrderPayment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -20,15 +22,26 @@ class AdminSalesReportExportTest extends TestCase
             'role' => 'admin',
         ]);
 
-        Order::create([
+        $order = Order::create([
             'order_code' => 'TEST-ORDER-001',
             'user_id' => $admin->id,
+            'order_type' => 'regular',
+            'subtotal' => 100000,
+            'grand_total' => 100000,
+            'status' => 'completed',
+        ]);
+
+        OrderCheckout::create([
+            'order_id' => $order->id,
             'recipient_name' => 'Customer',
             'whatsapp_number' => '08123456789',
             'shipping_address' => 'Jl. Contoh',
-            'city' => 'Bandung',
-            'subtotal' => 100000,
-            'grand_total' => 100000,
+        ]);
+
+        OrderPayment::create([
+            'order_id' => $order->id,
+            'payment_method' => 'transfer',
+            'payment_scheme' => 'full_payment',
             'payment_status' => 'paid_in_full',
             'paid_amount' => 100000,
             'remaining_amount' => 0,

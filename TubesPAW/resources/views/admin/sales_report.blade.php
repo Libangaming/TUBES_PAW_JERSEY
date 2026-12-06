@@ -33,14 +33,19 @@
     <table class="table align-middle mb-0">
         <thead class="table-light small"><tr><th>TANGGAL</th><th>KODE ORDER</th><th>CUSTOMER</th><th>TIPE</th><th>METODE</th><th>DIBAYAR</th><th>SISA</th></tr></thead>
         <tbody>
-            @foreach($orders as $o)
+            @forelse($orders as $o)
             <tr>
-                <td>{{ $o->created_at->format('d/m/Y') }}</td><td class="fw-bold">{{ $o->order_code }}</td><td>{{ $o->recipient_name }}</td>
-                <td>{{ strtoupper($o->order_type) }}</td><td>{{ strtoupper($o->payment_method) }}</td>
-                <td class="text-success fw-bold">Rp {{ number_format($o->paid_amount, 0, ',', '.') }}</td>
-                <td class="text-danger">Rp {{ number_format($o->remaining_amount, 0, ',', '.') }}</td>
+                <td>{{ $o->created_at->format('d/m/Y') }}</td>
+                <td class="fw-bold">{{ $o->order_code }}</td>
+                <td>{{ $o->checkout?->recipient_name ?? '-' }}</td>
+                <td>{{ strtoupper($o->order_type) }}</td>
+                <td>{{ strtoupper($o->payment?->payment_method ?? '-') }}</td>
+                <td class="text-success fw-bold">Rp {{ number_format($o->payment?->paid_amount ?? 0, 0, ',', '.') }}</td>
+                <td class="text-danger">Rp {{ number_format($o->payment?->remaining_amount ?? 0, 0, ',', '.') }}</td>
             </tr>
-            @endforeach
+            @empty
+            <tr><td colspan="7" class="text-center py-4 text-muted">Belum ada transaksi yang masuk pada periode ini.</td></tr>
+            @endforelse
         </tbody>
     </table>
 </div>

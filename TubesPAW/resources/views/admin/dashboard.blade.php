@@ -131,10 +131,16 @@
         <a href="{{ route('admin.orders') }}" class="btn btn-sm btn-ht-primary">Kelola Semua →</a>
     </div>
     <table class="table align-middle mb-0">
-        <thead class="table-light small"><tr><th>KODE</th><th>CUSTOMER</th><th>TIPE</th><th>TOTAL</th><th>STATUS</th></tr></thead>
+        <thead class="table-light small"><tr><th>KODE</th><th>CUSTOMER</th><th>TIPE</th><th>TOTAL</th><th>TAHAP PROGRES</th></tr></thead>
         <tbody>
             @foreach($recentOrders as $r)
-            <tr class="gs-admin-row"><td class="fw-bold">{{ $r->order_code }}</td><td>{{ $r->recipient_name }}</td><td>{{ strtoupper($r->order_type) }}</td><td>Rp {{ number_format($r->grand_total,0,',','.') }}</td><td>{{ strtoupper(str_replace('_',' ',$r->status)) }}</td></tr>
+            <tr class="gs-admin-row">
+                <td class="fw-bold">{{ $r->order_code }}</td>
+                <td>{{ $r->checkout?->recipient_name ?? ($r->user?->name ?? '-') }}</td>
+                <td>{{ strtoupper($r->order_type) }}</td>
+                <td>Rp {{ number_format($r->grand_total,0,',','.') }}</td>
+                <td>{{ $r->progress?->stage_label ?? strtoupper(str_replace('_',' ',$r->status)) }}</td>
+            </tr>
             @endforeach
         </tbody>
     </table>

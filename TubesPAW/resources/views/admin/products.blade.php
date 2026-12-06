@@ -27,48 +27,67 @@
             <button class="btn btn-ht-primary w-100">SIMPAN PRODUK</button>
         </form>
     </div>
-    <div class="col-md-8 bg-white border table-responsive ht-card gs-admin-card ht-skeleton-wrap">
-        <div class="ht-skeleton-overlay">
-            <div class="ht-skeleton ht-skeleton-line"></div>
-            <div class="ht-skeleton ht-skeleton-line medium"></div>
-            <div class="ht-skeleton ht-skeleton-line"></div>
-        </div>
-        <table class="table align-middle mb-0">
-            <thead class="table-light small"><tr><th>FOTO</th><th>SKU</th><th>NAMA</th><th>KATEGORI</th><th>HARGA</th><th>STOK</th><th></th></tr></thead>
-            <tbody>
-                @foreach($products as $p)
-                <tr class="gs-admin-row">
-                    <td>
-                        @if($p->image_path)
-                            <img src="{{ asset('storage/' . $p->image_path) }}" alt="{{ $p->name }}" class="border" style="width: 48px; height: 48px; object-fit: cover;">
-                        @else
-                            <div class="border d-flex align-items-center justify-content-center text-white font-display" style="width: 48px; height: 48px; background: {{ $p->color_hex }}; font-size: 0.75rem;">H&T</div>
-                        @endif
-                    </td>
-                    <td>{{ $p->sku }}</td><td class="fw-bold">{{ $p->name }}</td><td>{{ $p->category }}</td>
-                    <td>Rp {{ number_format($p->price,0,',','.') }}</td><td>{{ $p->stock }}</td>
-                    <td>
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-bs-toggle="modal" data-bs-target="#detailProduct{{ $p->id }}" title="Lihat Detail">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-warning rounded-0" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}" title="Edit Produk">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                            <form action="{{ route('admin.products.destroy', $p->id) }}" method="POST" onsubmit="return confirm('Hapus produk ini?');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-0" title="Hapus Produk"><i class="bi bi-trash"></i></button>
-                            </form>
-                        </div>
 
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
+    <div class="col-md-8 bg-white border p-3 ht-card gs-admin-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="font-display mb-0">DAFTAR PRODUK TOKO</h5>
+            <form method="GET" action="{{ route('admin.products') }}" class="d-flex gap-1">
+                <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm rounded-0" style="min-width: 210px;" placeholder="Cari SKU, nama, kategori...">
+                <button type="submit" class="btn btn-sm btn-dark rounded-0"><i class="bi bi-search"></i></button>
+                @if(request('search'))
+                    <a href="{{ route('admin.products') }}" class="btn btn-sm btn-outline-secondary rounded-0" title="Reset Pencarian"><i class="bi bi-x-lg"></i></a>
+                @endif
+            </form>
+        </div>
+
+        <div class="table-responsive ht-skeleton-wrap">
+            <div class="ht-skeleton-overlay">
+                <div class="ht-skeleton ht-skeleton-line"></div>
+                <div class="ht-skeleton ht-skeleton-line medium"></div>
+                <div class="ht-skeleton ht-skeleton-line"></div>
+            </div>
+            <table class="table align-middle mb-0">
+                <thead class="table-light small"><tr><th>FOTO</th><th>SKU</th><th>NAMA</th><th>KATEGORI</th><th>HARGA</th><th>STOK</th><th>AKSI</th></tr></thead>
+                <tbody>
+                    @forelse($products as $p)
+                    <tr class="gs-admin-row">
+                        <td>
+                            @if($p->image_path)
+                                <img src="{{ asset('storage/' . $p->image_path) }}" alt="{{ $p->name }}" class="border" style="width: 44px; height: 44px; object-fit: cover;">
+                            @else
+                                <div class="border d-flex align-items-center justify-content-center text-white font-display" style="width: 44px; height: 44px; background: {{ $p->color_hex }}; font-size: 0.7rem;">H&T</div>
+                            @endif
+                        </td>
+                        <td>{{ $p->sku }}</td>
+                        <td class="fw-bold">{{ $p->name }}</td>
+                        <td>{{ $p->category }}</td>
+                        <td>Rp {{ number_format($p->price,0,',','.') }}</td>
+                        <td>{{ $p->stock }}</td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-bs-toggle="modal" data-bs-target="#detailProduct{{ $p->id }}" title="Lihat Detail">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-warning rounded-0" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}" title="Edit Produk">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form action="{{ route('admin.products.destroy', $p->id) }}" method="POST" onsubmit="return confirm('Hapus produk ini?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-0" title="Hapus Produk"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr><td colspan="7" class="text-center py-4 text-muted">Produk tidak ditemukan.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
+
 @foreach($products as $p)
 <div class="modal fade" id="detailProduct{{ $p->id }}" tabindex="-1" aria-labelledby="detailProductTitle{{ $p->id }}" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

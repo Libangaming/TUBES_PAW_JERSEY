@@ -6,11 +6,11 @@
     #shopTab .shop-mode-tab {
         background: transparent;
         border: 1px solid var(--maroon);
-        border-radius: 0;
+        border-radius: 3px;
         color: var(--maroon);
         font-family: 'Oswald', sans-serif;
         letter-spacing: 1px;
-        padding: 11px 22px;
+        padding: 10px 20px;
     }
 
     #shopTab .shop-mode-tab.active {
@@ -23,6 +23,18 @@
         background: var(--dark);
         color: var(--maroon);
     }
+
+    .tpl-package-card {
+        cursor: pointer;
+        border-radius: 3px;
+        transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .tpl-package-card:has(input:checked) {
+        border-color: var(--maroon) !important;
+        background-color: #FFF5EE !important;
+        box-shadow: inset 0 0 0 1px var(--maroon);
+    }
 </style>
 @endpush
 
@@ -33,7 +45,6 @@
             <h1 class="display-5 fw-bold mb-0">COURTSIDE STORE & CUSTOM STUDIO</h1>
             <p class="small text-muted-ht mb-0">Pilih jersey siap pakai atau rancang identitas timmu sendiri.</p>
         </div>
-        <!-- Switcher Mode: Katalog Ready Stock vs Custom Jersey -->
         <ul class="nav nav-pills gap-2" id="shopTab" role="tablist">
             <li class="nav-item">
                 <button class="nav-link shop-mode-tab {{ request('tab') !== 'custom' ? 'active' : '' }}"
@@ -69,17 +80,17 @@
             <div class="row g-4 gs-stagger-group">
                 @foreach($products as $product)
                 <div class="col-md-6 col-lg-4 gs-stagger-item">
-                    <div class="bg-white border h-100 d-flex flex-column ht-card ht-skeleton-wrap">
+                    <div class="card bg-white border h-100 d-flex flex-column ht-card ht-product-card ht-skeleton-wrap overflow-hidden">
                         <div class="ht-skeleton-overlay">
                             <div class="ht-skeleton ht-skeleton-box" style="height: 110px;"></div>
                             <div class="ht-skeleton ht-skeleton-line short"></div>
                             <div class="ht-skeleton ht-skeleton-line medium"></div>
                         </div>
-                        <div class="position-relative overflow-hidden" style="height: 240px; background: {{ $product->color_hex }};">
-                            @if($product->badge)<span class="badge bg-warning text-dark rounded-0 position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $product->badge }}</span>@endif
+                        <div class="card-img-top position-relative overflow-hidden ht-product-thumb-lg" style="background: {{ $product->color_hex }};">
+                            @if($product->badge)<span class="badge bg-warning text-dark position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $product->badge }}</span>@endif
                             @if($product->image_path)
                                 <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="w-100 h-100" style="object-fit: cover;">
-                                <span class="badge bg-dark bg-opacity-75 rounded-0 position-absolute bottom-0 end-0 m-2">Stok: {{ $product->stock }}</span>
+                                <span class="badge bg-dark bg-opacity-75 position-absolute bottom-0 end-0 m-2">Stok: {{ $product->stock }}</span>
                             @else
                                 <div class="w-100 h-100 d-flex flex-column justify-content-center align-items-center text-center text-white p-4">
                                     <div class="font-display fs-1 fw-bold">H&T</div>
@@ -87,11 +98,11 @@
                                 </div>
                             @endif
                         </div>
-                        <div class="p-4 flex-grow-1 d-flex flex-column justify-content-between">
+                        <div class="card-body p-4 flex-grow-1 d-flex flex-column justify-content-between">
                             <div>
                                 <div class="small fw-bold" style="color: var(--primary);">{{ $product->category }}</div>
-                                <h5 class="font-display">{{ $product->name }}</h5>
-                                <p class="small text-muted-ht">{{ $product->description }}</p>
+                                <h5 class="card-title font-display">{{ $product->name }}</h5>
+                                <p class="card-text small text-muted-ht">{{ $product->description }}</p>
                             </div>
                             <div class="d-flex justify-content-between align-items-center pt-3 border-top">
                                 <span class="fw-bold">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
@@ -107,7 +118,7 @@
             </div>
         </div>
 
-        <!-- TAB 2: CUSTOM JERSEY BUILDER (NYAMBUNG KE CHECKOUT) -->
+        <!-- TAB 2: CUSTOM JERSEY BUILDER -->
         <div class="tab-pane fade {{ request('tab') === 'custom' ? 'show active' : '' }}" id="tabCustom" role="tabpanel" aria-labelledby="shopTabCustom">
             <form action="{{ route('shop.custom.checkout') }}" method="POST" enctype="multipart/form-data">
                 @csrf
@@ -115,15 +126,15 @@
                     <div class="col-lg-7">
                         <h4 class="font-display mb-3">01. SPORT & JERSEY FOUNDATION</h4>
                         <div class="row g-3 mb-4">
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="small fw-bold">CABANG OLAHRAGA</label>
                                 <select name="sport" class="form-select form-select-ht">
                                     <option value="Basketball">Basketball</option>
-                                    <option value="Football">Football</option>
-                                    <option value="Other">Other</option>
+                                    <option value="Football">Football / Futsal</option>
+                                    <option value="Other">Lainnya</option>
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="small fw-bold">TIPE JERSEY</label>
                                 <select name="jersey_type" class="form-select form-select-ht">
                                     <option value="Pro Game Jersey">Pro Game Jersey</option>
@@ -131,25 +142,45 @@
                                     <option value="Training Jersey">Training Jersey</option>
                                 </select>
                             </div>
-                            <div class="col-md-4">
-                                <label class="small fw-bold">WARNA DASAR</label>
-                                <input type="color" name="base_color" id="customColor" class="form-control form-control-color w-100 rounded-0" value="#800020">
-                            </div>
                         </div>
 
                         <h4 class="font-display mb-3">02. PERSONALISASI TIM</h4>
                         <div class="row g-3 mb-4">
-                            <div class="col-md-6"><label class="small fw-bold">NAMA TIM</label><input type="text" name="team_name" id="cTeam" class="form-control form-control-ht" placeholder="SOUTHSIDE" required></div>
+                            <div class="col-md-6">
+                                <label for="cTeam" class="small fw-bold">NAMA TIM</label>
+                                <input type="text" name="team_name" id="cTeam" value="{{ old('team_name') }}" class="form-control form-control-ht" placeholder="SOUTHSIDE" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cQty" class="small fw-bold">JUMLAH (PCS)</label>
+                                <input type="number" name="custom_qty" id="cQty" value="{{ old('custom_qty', 1) }}" class="form-control form-control-ht" min="1" required>
+                            </div>
                         </div>
 
-                        <h4 class="font-display mb-3">03. TEMPLATE TOKO & UPLOAD REFERENSI</h4>
+                        <h4 class="font-display mb-2">03. PAKET TEMPLATE JERSEY (SLEEVE & FIT)</h4>
+                        <p class="small text-muted-ht mb-3">Pilih paket model lengan (Short Sleeve, Long Sleeve, Sleeveless) dan cutting (Regular Fit / Loose Fit / Oversize).</p>
                         <div class="row g-2 mb-3">
                             @foreach($templates as $tpl)
-                            <div class="col-4">
-                                <label class="border bg-white p-2 d-block text-center" style="cursor:pointer;">
-                                    <input type="radio" name="custom_design_template_id" value="{{ $tpl->id }}" data-price="{{ $tpl->base_price }}" data-color="{{ $tpl->default_color }}" class="tpl-radio" {{ $loop->first ? 'checked' : '' }}>
-                                    <div class="fw-bold small mt-1">{{ $tpl->name }}</div>
-                                    <div class="small text-muted-ht">Rp {{ number_format($tpl->base_price, 0, ',', '.') }}</div>
+                            <div class="col-md-4 col-sm-6">
+                                <label class="border bg-white p-3 d-block h-100 tpl-package-card">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <input type="radio"
+                                               name="custom_design_template_id"
+                                               value="{{ $tpl->id }}"
+                                               data-price="{{ $tpl->base_price }}"
+                                               data-color="{{ $tpl->default_color }}"
+                                               data-accent="{{ $tpl->accent_color }}"
+                                               data-sleeve="{{ $tpl->sleeve_type }}"
+                                               data-fit="{{ $tpl->fit_type }}"
+                                               class="tpl-radio"
+                                               {{ $loop->first ? 'checked' : '' }}>
+                                        <span class="d-inline-block border" style="width: 18px; height: 18px; background: {{ $tpl->default_color }};"></span>
+                                    </div>
+                                    <div class="fw-bold small">{{ $tpl->name }}</div>
+                                    <div class="d-flex flex-wrap gap-1 my-1">
+                                        <span class="badge bg-dark rounded-0">{{ $tpl->sleeve_type }}</span>
+                                        <span class="badge bg-secondary rounded-0">{{ $tpl->fit_type }}</span>
+                                    </div>
+                                    <div class="small fw-bold mt-1" style="color: var(--primary);">Rp {{ number_format($tpl->base_price, 0, ',', '.') }}</div>
                                 </label>
                             </div>
                             @endforeach
@@ -159,19 +190,31 @@
                             <input type="file" name="uploaded_design" class="form-control form-control-ht" accept=".png,.jpg,.jpeg,.pdf,.svg">
                         </div>
 
-                        <h4 class="font-display mb-3">04. JUMLAH & DATA PEMAIN</h4>
-                        <div class="row g-3 mb-4">
-                            <div class="col-md-6">
-                                <label class="small fw-bold">JUMLAH (PCS)</label>
-                                <input type="number" name="custom_qty" id="cQty" class="form-control form-control-ht" value="1" min="1" required>
+                        <h4 class="font-display mb-3">04. DATA PEMAIN (FORMAT EXCEL) & CATATAN</h4>
+                        <div class="p-3 mb-3 border" style="background: var(--dark);">
+                            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                                <div>
+                                    <div class="small fw-bold">TEMPLATE DATA PEMAIN (.XLSX)</div>
+                                    <div class="small text-muted-ht">Urutan kolom wajib: <strong>[NO] [Nama Punggung] [No-Punggung] [Ukuran Baju]</strong></div>
+                                </div>
+                                <a href="{{ route('shop.custom.player-template') }}" class="btn btn-sm btn-ht-outline text-nowrap">
+                                    <i class="bi bi-file-earmark-excel me-1"></i> Download Template Excel
+                                </a>
                             </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
                             <div class="col-12">
-                                <label for="playerList" class="small fw-bold">UPLOAD DAFTAR NAMA, NOMOR PUNGGUNG & UKURAN</label>
-                                <div class="small text-muted-ht mb-2">Wajib untuk semua pesanan custom. Isi satu baris per jersey dan samakan jumlah baris dengan jumlah pesanan. Unggah PDF, Excel, CSV, JPG, atau PNG (maks. 5 MB).</div>
+                                <label for="playerList" class="small fw-bold">UPLOAD FILE DATA PEMAIN *</label>
+                                <div class="small text-muted-ht mb-2">Gunakan template Excel di atas atau unggah Excel/CSV/PDF/gambar (maks. 5 MB).</div>
                                 <input type="file" name="player_list" id="playerList" class="form-control form-control-ht" accept=".pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png" required>
                                 @error('player_list')
                                     <div class="small text-danger mt-1">{{ $message }}</div>
                                 @enderror
+                            </div>
+                            <div class="col-12">
+                                <label for="customDescription" class="small fw-bold">CATATAN DESAIN TAMBAHAN (OPSIONAL)</label>
+                                <textarea name="custom_description" id="customDescription" rows="2" class="form-control form-control-ht" placeholder="Contoh: Kerah V-neck putih, nomor punggung warna emas...">{{ old('custom_description') }}</textarea>
                             </div>
                         </div>
 
@@ -185,18 +228,25 @@
                     <!-- LIVE PREVIEW -->
                     <div class="col-lg-5">
                         <div class="p-4 text-center" style="background: var(--dark); border: 1px solid rgba(128,0,32,0.15);">
-                            <div class="small fw-bold text-muted-ht mb-2">LIVE MOCKUP PREVIEW</div>
-                            <svg viewBox="0 0 260 320" width="230" height="290" class="mx-auto">
-                                <path id="svgBody" d="M65,20 L95,20 Q130,50 165,20 L195,20 L215,95 L200,105 L200,300 L60,300 L60,105 L45,95 Z" fill="#800020"/>
-                                <rect x="60" y="105" width="12" height="195" fill="#E45742"/><rect x="188" y="105" width="12" height="195" fill="#E45742"/>
+                            <div class="small fw-bold text-muted-ht mb-1">LIVE MOCKUP PREVIEW</div>
+                            <div class="small fw-bold mb-2" id="svgSpecLabel" style="color: var(--primary);">
+                                {{ $templates->first()?->sleeve_type ?? 'Short Sleeve' }} • {{ $templates->first()?->fit_type ?? 'Regular Fit' }}
+                            </div>
+                            <svg viewBox="0 0 260 320" width="190" height="235" class="mx-auto">
+                                <!-- Sleeves (Short / Long / Sleeveless) -->
+                                <path id="svgSleeves" d="M65,20 L40,85 L65,98 L65,45 M195,20 L220,85 L195,98 L195,45" fill="{{ $templates->first()?->default_color ?? '#800020' }}"/>
+                                <!-- Jersey Body -->
+                                <path id="svgBody" d="M65,20 L95,20 Q130,50 165,20 L195,20 L198,295 L62,295 Z" fill="{{ $templates->first()?->default_color ?? '#800020' }}"/>
+                                <rect id="svgStripeL" x="62" y="95" width="11" height="200" fill="{{ $templates->first()?->accent_color ?? '#E45742' }}"/>
+                                <rect id="svgStripeR" x="187" y="95" width="11" height="200" fill="{{ $templates->first()?->accent_color ?? '#E45742' }}"/>
                                 <text id="svgTeam" x="130" y="95" text-anchor="middle" fill="#FFF" font-family="Oswald" font-size="15">H&T</text>
                                 <text id="svgNum" x="130" y="170" text-anchor="middle" fill="#FFF" font-family="Oswald" font-size="64">00</text>
                                 <text id="svgPlayer" x="130" y="255" text-anchor="middle" fill="#FFF" font-family="Oswald" font-size="12">PLAYER</text>
                             </svg>
-                            <div class="small text-muted-ht">Nama, nomor, dan ukuran pemain mengikuti daftar yang kamu unggah.</div>
+                            <div class="small text-muted-ht">Potongan dan nama pemain mengikuti paket template & file Excel yang diunggah.</div>
                             <div class="bg-white p-3 mt-3 border">
                                 <div class="small text-muted-ht">Estimasi Subtotal</div>
-                                <h3 class="font-display mb-0" id="cTotal">Rp 425.000</h3>
+                                <h3 class="font-display mb-0" id="cTotal">Rp {{ number_format($templates->first()?->base_price ?? 425000, 0, ',', '.') }}</h3>
                             </div>
                         </div>
                     </div>
@@ -222,19 +272,56 @@
         });
     });
 
-    let unitPrice = {{ $templates->first()->base_price ?? 425000 }};
+    const selectedRadio = () => document.querySelector('.tpl-radio:checked');
     const quantityInput = document.getElementById('cQty');
+
     const updatePreview = () => {
-        document.getElementById('svgBody').setAttribute('fill', document.getElementById('customColor').value);
+        const radio = selectedRadio();
+        const unitPrice = radio ? parseFloat(radio.dataset.price) : 425000;
+        const bodyColor = radio?.dataset.color || '#800020';
+        const accentColor = radio?.dataset.accent || '#E45742';
+        const sleeve = radio?.dataset.sleeve || 'Short Sleeve';
+        const fit = radio?.dataset.fit || 'Regular Fit';
+
+        const svgBody = document.getElementById('svgBody');
+        const svgSleeves = document.getElementById('svgSleeves');
+        const svgStripeL = document.getElementById('svgStripeL');
+        const svgStripeR = document.getElementById('svgStripeR');
+
+        svgBody.setAttribute('fill', bodyColor);
+        svgSleeves.setAttribute('fill', bodyColor);
+        svgStripeL.setAttribute('fill', accentColor);
+        svgStripeR.setAttribute('fill', accentColor);
+
+        const isLoose = fit.toLowerCase().includes('loose');
+        const bodyPath = isLoose
+            ? 'M60,20 L95,20 Q130,50 165,20 L200,20 L208,298 L52,298 Z'
+            : 'M65,20 L95,20 Q130,50 165,20 L195,20 L198,295 L62,295 Z';
+        svgBody.setAttribute('d', bodyPath);
+
+        if (sleeve === 'Long Sleeve') {
+            svgSleeves.setAttribute('d', isLoose
+                ? 'M60,20 L12,175 L38,185 L65,80 M200,20 L248,175 L222,185 L195,80'
+                : 'M65,20 L18,170 L40,180 L67,78 M195,20 L242,170 L220,180 L193,78');
+        } else if (sleeve === 'Short Sleeve') {
+            svgSleeves.setAttribute('d', isLoose
+                ? 'M60,20 L28,92 L58,108 L64,55 M200,20 L232,92 L202,108 L196,55'
+                : 'M65,20 L38,88 L64,102 L67,50 M195,20 L222,88 L196,102 L193,50');
+        } else {
+            svgSleeves.setAttribute('d', '');
+        }
+
+        svgStripeL.setAttribute('x', isLoose ? '54' : '62');
+        svgStripeR.setAttribute('x', isLoose ? '195' : '187');
+        document.getElementById('svgSpecLabel').textContent = `${sleeve} • ${fit}`;
         document.getElementById('svgTeam').textContent = document.getElementById('cTeam').value.toUpperCase() || 'H&T';
-        const qty = Math.max(1, parseInt(quantityInput.value) || 1);
+
+        const qty = Math.max(1, parseInt(quantityInput.value, 10) || 1);
         document.getElementById('cTotal').textContent = 'Rp ' + (unitPrice * qty).toLocaleString('id-ID');
     };
-    ['customColor', 'cTeam', 'cQty'].forEach(id => document.getElementById(id)?.addEventListener('input', updatePreview));
-    document.querySelectorAll('.tpl-radio').forEach(r => r.addEventListener('change', function() {
-        unitPrice = parseFloat(this.dataset.price);
-        document.getElementById('customColor').value = this.dataset.color;
-        updatePreview();
-    }));
+
+    ['cTeam', 'cQty'].forEach(id => document.getElementById(id)?.addEventListener('input', updatePreview));
+    document.querySelectorAll('.tpl-radio').forEach(r => r.addEventListener('change', updatePreview));
+    updatePreview();
 </script>
 @endpush

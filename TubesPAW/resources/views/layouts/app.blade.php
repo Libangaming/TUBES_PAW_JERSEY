@@ -14,6 +14,15 @@
               --bg: #FFF9F2; 
               --maroon: #800020; 
               --muted: #6B4A50; }
+        html {
+            font-size: 12px;
+        }
+        @media (min-width: 992px) { .container { max-width: 820px; } }
+        @media (min-width: 1200px) { .container { max-width: 960px; } }
+        @media (min-width: 1400px) { .container { max-width: 1040px; } }
+        .ht-product-thumb { height: 170px; }
+        .ht-product-thumb-lg { height: 185px; }
+        .ht-hero-card { min-height: 330px; }
         body { 
             min-height: 100vh;
             display: flex; 
@@ -38,9 +47,11 @@
         .navbar-ht { 
             background: var(--bg); 
             border-bottom: 1px solid rgba(128,0,32,0.12); 
+            z-index: 1040;
         }
         .brand-box { 
             border: 2px solid var(--maroon); 
+            border-radius: 3px;
             padding: 4px 8px; 
             font-family: 'Oswald', sans-serif; 
             font-weight: 700; 
@@ -57,15 +68,46 @@
         .nav-link-ht.active, .nav-link-ht:hover { 
             color: var(--primary); 
         }
-        .profile-dropdown-menu.show {
-             animation: profileDropdownEnter 0.18s ease-out both;
-             }
+        .user-profile-trigger {
+            border-radius: 5px !important;
+            transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .user-profile-trigger:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px -4px rgba(128, 0, 32, 0.22);
+        }
+        .user-profile-menu {
+            top: 100% !important;
+            right: 0 !important;
+            left: auto !important;
+            margin-top: 8px !important;
+            min-width: 225px;
+            padding: 0.5rem;
+            border-radius: 8px !important;
+            border: 1px solid rgba(128, 0, 32, 0.14) !important;
+            box-shadow: 0 14px 32px -8px rgba(128, 0, 32, 0.2), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
+            z-index: 1055;
+            transform-origin: top right;
+        }
+        .user-profile-menu .user-profile-menu-item {
+            border-radius: 8px;
+            padding: 0.45rem 0.75rem;
+            transition: background-color 0.18s ease, transform 0.18s ease;
+        }
+        .user-profile-menu .user-profile-menu-item:hover {
+            background-color: #FFF5EE;
+            color: var(--maroon);
+            transform: translateX(2px);
+        }
+        .user-profile-menu.show {
+            animation: profileDropdownEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
         @keyframes profileDropdownEnter {
-            from { opacity: 0; transform: translateY(-8px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
         @media (prefers-reduced-motion: reduce) {
-            .profile-dropdown-menu.show { animation: none; }
+            .user-profile-menu.show { animation: none; }
         }
 
         .btn-ht-primary {
@@ -74,7 +116,7 @@
             background: var(--maroon);
             color: #FFF9F2;
             border: 1px solid var(--maroon);
-            border-radius: 0;
+            border-radius: 3px;
             font-family: 'Oswald', sans-serif;
             letter-spacing: 1px;
             padding: 11px 22px;
@@ -103,7 +145,7 @@
             background: transparent;
             color: var(--maroon);
             border: 1px solid var(--maroon);
-            border-radius: 0;
+            border-radius: 3px;
             font-family: 'Oswald', sans-serif;
             letter-spacing: 1px;
             padding: 11px 22px;
@@ -160,9 +202,35 @@
             100% { background-position: -200% 0; }
         }
         .form-control-ht, .form-select-ht {
-             border-radius: 0; 
-             border: 1px solid rgba(128,0,32,0.25); 
-             color: var(--maroon);
+            border-radius: 3px;
+            border: 1px solid rgba(128,0,32,0.25);
+            color: var(--maroon);
+        }
+        .card,
+        .ht-card,
+        .ht-product-card,
+        .btn:not(.user-profile-trigger),
+        button:not(.user-profile-trigger),
+        input[type="button"],
+        input[type="submit"],
+        input[type="reset"],
+        .form-control,
+        .form-select,
+        .input-group-text,
+        .dropdown-menu:not(.user-profile-menu),
+        .dropdown-item:not(.user-profile-menu-item),
+        .page-link,
+        .list-group-item,
+        .accordion-item,
+        .accordion-button,
+        .nav-pills .nav-link,
+        .modal-content,
+        .badge:not(.rounded-pill),
+        .progress,
+        .alert,
+        .table-responsive,
+        .rounded-0 {
+            border-radius: 3px !important;
         }
         .text-muted-ht { 
             color: var(--muted) !important;
@@ -209,8 +277,8 @@
                             <a href="{{ route('admin.dashboard') }}" class="btn btn-sm btn-warning rounded-0 fw-bold">Admin</a>
                         @endif
                         <div class="dropdown">
-                            <button class="btn btn-sm btn-ht-outline py-1 px-2 d-flex align-items-center gap-2 dropdown-toggle"
-                                    type="button" id="userProfileDropdown" data-bs-toggle="dropdown" aria-expanded="false"
+                            <button class="btn btn-sm btn-ht-outline py-1 px-3 d-flex align-items-center gap-2 dropdown-toggle user-profile-trigger"
+                                    type="button" id="userProfileDropdown" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false"
                                     aria-label="Profil {{ Auth::user()->name }}">
                                 @if(Auth::user()->profile_photo_path)
                                     <img src="{{ asset('storage/' . Auth::user()->profile_photo_path) }}" alt="" class="rounded-circle" style="width: 24px; height: 24px; object-fit: cover;">
@@ -219,18 +287,18 @@
                                 @endif
                                 <span class="d-none d-md-inline">{{ Auth::user()->name }}</span>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-end rounded-0 profile-dropdown-menu" aria-labelledby="userProfileDropdown">
+                            <ul class="dropdown-menu dropdown-menu-end user-profile-menu" aria-labelledby="userProfileDropdown">
                                 <li><span class="dropdown-item-text fw-bold">{{ Auth::user()->name }}</span></li>
-                                <li><span class="dropdown-item-text small text-muted">{{ Auth::user()->email }}</span></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="{{ route('profile.edit') }}"><i class="bi bi-person-gear me-2"></i>Edit Profil</a></li>
-                                <li class="px-3 py-2">
+                                <li><span class="dropdown-item-text small text-muted pt-0">{{ Auth::user()->email }}</span></li>
+                                <li><hr class="dropdown-divider my-1"></li>
+                                <li><a class="dropdown-item user-profile-menu-item" href="{{ route('profile.edit') }}"><i class="bi bi-person-gear me-2"></i>Edit Profil</a></li>
+                                <li class="px-2 py-2">
                                     <form action="{{ route('logout') }}" method="POST" class="m-0 d-flex justify-content-center">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-ht-primary py-1 px-3 w-100">Logout</button>
                                     </form>
                                 </li>
-                                <li><span class="dropdown-item-text small">{{ Auth::user()->isAdmin() ? 'Administrator' : 'Customer' }}</span></li>
+                                <li><span class="dropdown-item-text small text-muted pb-1"><span class="badge bg-light text-dark border rounded-pill px-2">{{ Auth::user()->isAdmin() ? 'Administrator' : 'Customer' }}</span></span></li>
                             </ul>
                         </div>
                     @else
@@ -244,13 +312,13 @@
 
     <main>@yield('content')</main>
 
-    <footer class="footer-ht py-5 mt-auto">
+    <footer class="footer-ht py-4 mt-auto">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
             <div>
                 <span class="border border-light px-2 py-1 fw-bold font-display me-2">H&T</span>
                 <span class="small">HOOPS & THREADS.CO — Courtside Sportswear & Custom Atelier</span>
             </div>
-            <div class="small opacity-75">© {{ date('Y') }} Hoops & Threads Indonesia.</div>
+            <div class="small opacity-75">© {{ date('Y') }} Kelomppok 5 TUBES PAW</div>
         </div>
     </footer>
 
