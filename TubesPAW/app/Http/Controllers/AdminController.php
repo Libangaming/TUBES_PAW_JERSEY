@@ -213,12 +213,25 @@ class AdminController extends Controller
             return back()->with('error', 'Setujui desain terlebih dahulu sebelum mengatur progres.');
         }
 
+        if (!in_array($order->status, ['in_production', 'waiting_final_payment'], true)) {
+            return back()->with('error', 'Progres produksi tidak dapat diubah pada status pesanan saat ini.');
+        }
+
         if (($order->payment?->payment_status ?? 'unpaid') === 'unpaid') {
             return back()->with('error', 'Customer belum melakukan pembayaran awal!');
         }
 
         if ($stageCode === 'pengiriman') {
             return back()->with('error', 'Silakan lengkapi kurir dan nomor resi melalui popup Pengiriman.');
+        }
+
+        if ($order->order_type === 'regular' && $stageCode !== 'finishing_packing') {
+            return back()->with('error', 'Pesanan reguler hanya dapat diperbarui ke tahap Finishing & packing.');
+        }
+
+        $currentStep = (int) ($order->progress?->stage_step ?? 0);
+        if ($stageMeta['step'] < $currentStep || $stageMeta['step'] > $currentStep + 1) {
+            return back()->with('error', 'Tahap produksi harus dilanjutkan secara berurutan.');
         }
 
         // Aturan Pelunasan DP: sebelum masuk ke proses Printing Sublimasi (step >= 3) wajib lunas 100%
@@ -263,6 +276,10 @@ class AdminController extends Controller
     {
         abort_unless(Auth::user()->isAdmin(), 403);
         $order = Order::with(['checkout', 'payment', 'progress'])->findOrFail($id);
+
+        if ($order->status !== 'ready_to_ship') {
+            return back()->with('error', 'Pesanan hanya dapat dikirim setelah siap dikirim.');
+        }
 
         if (!$order->isPaidInFull()) {
             return back()->with('error', 'Pesanan belum lunas, tidak dapat dikirim!');
@@ -316,26 +333,30 @@ class AdminController extends Controller
     public function destroyOrder($id)
     {
         abort_unless(Auth::user()->isAdmin(), 403);
-        $order = Order::with(['payment', 'customDesign'])->findOrFail($id);
+        $order = Order::with(['payment', 'customDesign', 'items'])->findOrFail($id);
 
         if ($order->isPaidInFull()) {
             return back()->with('error', 'Pesanan yang telah lunas tidak dapat dihapus demi keamanan pencatatan laporan.');
         }
 
-        if ($order->payment?->payment_proof_path) {
-            Storage::disk('public')->delete($order->payment->payment_proof_path);
-        }
-        if ($order->payment?->final_proof_path) {
-            Storage::disk('public')->delete($order->payment->final_proof_path);
-        }
-        if ($order->customDesign?->uploaded_design_path) {
-            Storage::disk('public')->delete($order->customDesign->uploaded_design_path);
-        }
-        if ($order->customDesign?->player_list_path) {
-            Storage::disk('public')->delete($order->customDesign->player_list_path);
-        }
+        $pathsToDelete = array_filter([
+            $order->payment?->payment_proof_path,
+            $order->payment?->final_proof_path,
+            $order->customDesign?->uploaded_design_path,
+            $order->customDesign?->player_list_path,
+        ]);
 
-        $order->delete();
+        DB::transaction(function () use ($order) {
+            foreach ($order->items as $item) {
+                Product::whereKey($item->product_id)->increment('stock', $item->quantity);
+            }
+
+            $order->delete();
+        });
+
+        foreach ($pathsToDelete as $path) {
+            Storage::disk('public')->delete($path);
+        }
 
         return back()->with('success', 'Pesanan berhasil dihapus.');
     }

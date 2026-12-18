@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use ZipArchive;
 
 class ShopController extends Controller
@@ -50,11 +51,22 @@ class ShopController extends Controller
     public function addToCart(Request $request, $id)
     {
         $product = Product::findOrFail($id);
-        $size = $request->input('size', 'L');
-        $qty = max(1, (int) $request->input('quantity', 1));
+        $validated = $request->validate([
+            'size' => 'required|in:S,M,L,XL',
+            'quantity' => 'required|integer|min:1',
+        ]);
+        $size = $validated['size'];
+        $qty = (int) $validated['quantity'];
         $key = $id . '_' . $size;
 
         $cart = session()->get('cart', []);
+        $productCartQuantity = collect($cart)
+            ->filter(fn ($item) => (int) ($item['product_id'] ?? 0) === (int) $product->id)
+            ->sum(fn ($item) => (int) ($item['quantity'] ?? 0));
+        if ($productCartQuantity + $qty > $product->stock) {
+            return back()->withInput()->with('error', 'Jumlah produk melebihi stok yang tersedia.');
+        }
+
         if (isset($cart[$key])) {
             $cart[$key]['quantity'] += $qty;
         } else {
@@ -187,7 +199,39 @@ class ShopController extends Controller
         $order = DB::transaction(function () use ($validated, $orderCode) {
             if ($validated['order_type'] === 'regular') {
                 $cart = session()->get('cart', []);
-                $subtotal = collect($cart)->sum(fn ($i) => $i['price'] * $i['quantity']);
+                $items = [];
+                $products = [];
+                $reservedQuantities = [];
+                foreach ($cart as $item) {
+                    if (!is_array($item)
+                        || !isset($item['product_id'], $item['size'], $item['quantity'])
+                        || !in_array($item['size'], ['S', 'M', 'L', 'XL'], true)
+                        || !is_numeric($item['quantity'])
+                        || (int) $item['quantity'] < 1) {
+                        throw ValidationException::withMessages([
+                            'cart' => 'Keranjang tidak valid. Silakan periksa kembali produk yang dipilih.',
+                        ]);
+                    }
+
+                    $productId = (int) $item['product_id'];
+                    $product = $products[$productId] ?? Product::query()->lockForUpdate()->find($productId);
+                    $quantity = (int) $item['quantity'];
+                    $reservedQuantities[$productId] = ($reservedQuantities[$productId] ?? 0) + $quantity;
+                    if (!$product || $reservedQuantities[$productId] > $product->stock) {
+                        throw ValidationException::withMessages([
+                            'cart' => 'Stok produk berubah. Silakan perbarui keranjang sebelum checkout.',
+                        ]);
+                    }
+                    $products[$productId] = $product;
+
+                    $items[] = [
+                        'product' => $product,
+                        'size' => $item['size'],
+                        'quantity' => $quantity,
+                    ];
+                }
+
+                $subtotal = collect($items)->sum(fn ($item) => $item['product']->price * $item['quantity']);
                 $shipping = $subtotal >= 750000 ? 0 : 25000;
                 $grandTotal = $subtotal + $shipping;
 
@@ -224,15 +268,15 @@ class ShopController extends Controller
                     'stage_step' => 0,
                 ]);
 
-                foreach ($cart as $item) {
+                foreach ($items as $item) {
                     OrderItem::create([
                         'order_id' => $order->id,
-                        'product_id' => $item['product_id'],
+                        'product_id' => $item['product']->id,
                         'size' => $item['size'],
                         'quantity' => $item['quantity'],
-                        'price' => $item['price'],
+                        'price' => $item['product']->price,
                     ]);
-                    Product::where('id', $item['product_id'])->decrement('stock', $item['quantity']);
+                    $item['product']->decrement('stock', $item['quantity']);
                 }
 
                 session()->forget('cart');
@@ -322,19 +366,41 @@ class ShopController extends Controller
 
     public function uploadPayment(Request $request, $orderCode)
     {
-        $order = Order::with(['payment', 'progress'])->where('order_code', $orderCode)->firstOrFail();
-        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
-            abort(403);
-        }
-
         $request->validate(['payment_proof' => 'required|image|mimes:jpg,jpeg,png|max:4096']);
-        $path = $request->file('payment_proof')->store('payment_proofs', 'public');
 
-        DB::transaction(function () use ($order, $path) {
-            $payment = $order->payment;
-            $isDp = $payment->payment_scheme === 'dp_50' && $payment->payment_status === 'unpaid';
+        $paymentAccepted = DB::transaction(function () use ($request, $orderCode) {
+            $order = Order::query()
+                ->where('order_code', $orderCode)
+                ->lockForUpdate()
+                ->firstOrFail();
+            if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+                abort(403);
+            }
 
-            if ($payment->payment_status === 'unpaid') {
+            $payment = OrderPayment::query()
+                ->where('order_id', $order->id)
+                ->lockForUpdate()
+                ->first();
+            $progress = OrderProgress::query()
+                ->where('order_id', $order->id)
+                ->lockForUpdate()
+                ->first();
+            $isInitialPayment = $order->status === 'waiting_payment'
+                && $payment?->payment_status === 'unpaid';
+            $isFinalPayment = $order->status === 'waiting_final_payment'
+                && $payment?->payment_scheme === 'dp_50'
+                && $payment?->payment_status === 'dp_verified';
+            if (!$payment || !$progress || (!$isInitialPayment && !$isFinalPayment)) {
+                return false;
+            }
+
+            $path = $request->file('payment_proof')->store('payment_proofs', 'public');
+            if (!is_string($path) || $path === '') {
+                throw new \RuntimeException('Bukti pembayaran gagal disimpan.');
+            }
+
+            if ($isInitialPayment) {
+                $isDp = $payment->payment_scheme === 'dp_50';
                 $paidNow = $isDp ? ($order->grand_total * 0.5) : $order->grand_total;
                 $payment->update([
                     'payment_proof_path' => $path,
@@ -348,13 +414,13 @@ class ShopController extends Controller
 
                 if ($order->order_type === 'custom') {
                     // Step pertama setelah customer bayar: Pembuatan Sampel
-                    $order->progress->update([
+                    $progress->update([
                         'stage_code' => 'buat_sampel',
                         'stage_label' => Order::PRODUCTION_STAGES['buat_sampel']['label'],
                         'stage_step' => 0,
                     ]);
                 } else {
-                    $order->progress->update([
+                    $progress->update([
                         'stage_code' => 'finishing_packing',
                         'stage_label' => Order::PRODUCTION_STAGES['finishing_packing']['label'],
                         'stage_step' => 7,
@@ -372,7 +438,13 @@ class ShopController extends Controller
 
                 $order->update(['status' => 'in_production']);
             }
+
+            return true;
         });
+
+        if (!$paymentAccepted) {
+            return back()->with('error', 'Pembayaran tidak dapat dikirim pada status pesanan saat ini.');
+        }
 
         return back()->with('success', 'Bukti pembayaran berhasil dikirim!');
     }
@@ -382,6 +454,10 @@ class ShopController extends Controller
         $order = Order::with(['customDesign', 'progress'])->where('order_code', $orderCode)->firstOrFail();
         if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
             abort(403);
+        }
+
+        if ($order->order_type !== 'custom' || !in_array($order->status, ['waiting_admin_approval', 'revision_requested'], true)) {
+            return back()->with('error', 'Revisi hanya dapat diajukan untuk desain custom yang menunggu persetujuan.');
         }
 
         $request->validate(['revision_notes' => 'required|string|max:1000']);
@@ -411,6 +487,10 @@ class ShopController extends Controller
         $order = Order::with('progress')->where('order_code', $orderCode)->firstOrFail();
         if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
             abort(403);
+        }
+
+        if ($order->status !== 'shipped') {
+            return back()->with('error', 'Pesanan hanya dapat dikonfirmasi setelah dikirim.');
         }
 
         $order->update(['status' => 'completed']);

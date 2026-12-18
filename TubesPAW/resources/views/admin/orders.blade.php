@@ -76,7 +76,7 @@
 
                 $needsApproval = $o->order_type === 'custom' && in_array($o->status, ['waiting_admin_approval', 'revision_requested'], true);
                 $canSetProgress = $paymentStatus !== 'unpaid'
-                    && in_array($o->status, ['in_production', 'waiting_final_payment', 'ready_to_ship'], true);
+                    && in_array($o->status, ['in_production', 'waiting_final_payment'], true);
 
                 $stageOptions = $o->order_type === 'custom'
                     ? \App\Models\Order::PRODUCTION_STAGES
