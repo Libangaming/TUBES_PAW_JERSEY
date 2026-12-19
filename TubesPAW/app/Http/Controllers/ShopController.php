@@ -26,6 +26,17 @@ class ShopController extends Controller
             $query->where('category', $request->category);
         }
 
+        if ($request->filled('search')) {
+            $keyword = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($keyword) {
+                $q->where('sku', 'like', "%{$keyword}%")
+                    ->orWhere('name', 'like', "%{$keyword}%")
+                    ->orWhere('category', 'like', "%{$keyword}%")
+                    ->orWhere('badge', 'like', "%{$keyword}%")
+                    ->orWhere('description', 'like', "%{$keyword}%");
+            });
+        }
+
         $sortOptions = [
             'newest' => ['created_at', 'desc'],
             'name_asc' => ['name', 'asc'],

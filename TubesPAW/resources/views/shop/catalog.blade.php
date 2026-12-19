@@ -70,26 +70,30 @@
     <div class="tab-content">
         <!-- TAB 1: KATALOG PRODUK TOKO -->
         <div class="tab-pane fade {{ request('tab') !== 'custom' ? 'show active' : '' }}" id="tabCatalog" role="tabpanel" aria-labelledby="shopTabCatalog">
-            <div class="d-flex gap-2 mb-4 flex-wrap">
+            <div class="d-flex gap-2 mb-3 flex-wrap">
                 @foreach(['All', 'Jerseys', 'Streetwear', 'Accessories'] as $cat)
-                    <a href="{{ route('shop.catalog', ['category' => $cat, 'sort' => $sort]) }}"
+                    <a href="{{ route('shop.catalog', array_filter(['category' => $cat, 'sort' => $sort, 'search' => request('search')], fn ($v) => filled($v))) }}"
                        class="btn btn-sm {{ request('category', 'All') === $cat ? 'btn-ht-primary' : 'btn-ht-outline' }} py-1 px-3">{{ $cat }}</a>
                 @endforeach
             </div>
             <form method="GET" action="{{ route('shop.catalog') }}" class="d-flex flex-wrap align-items-center gap-2 mb-4">
                 <input type="hidden" name="category" value="{{ request('category', 'All') }}">
-                <label for="catalogSort" class="small fw-bold">URUTKAN:</label>
-                <select id="catalogSort" name="sort" class="form-select form-select-sm" style="max-width: 220px;">
+                <input type="search" name="search" value="{{ request('search') }}" class="form-control form-control-sm form-control-ht" style="max-width: 260px;" placeholder="Cari produk, SKU, deskripsi..." aria-label="Cari produk">
+                <label for="catalogSort" class="small fw-bold ms-sm-2">URUTKAN:</label>
+                <select id="catalogSort" name="sort" class="form-select form-select-sm form-select-ht" style="max-width: 190px;">
                     <option value="newest" @selected($sort === 'newest')>Terbaru</option>
                     <option value="name_asc" @selected($sort === 'name_asc')>Nama A-Z</option>
                     <option value="price_asc" @selected($sort === 'price_asc')>Harga terendah</option>
                     <option value="price_desc" @selected($sort === 'price_desc')>Harga tertinggi</option>
                 </select>
-                <button class="btn btn-sm btn-ht-outline" type="submit">Terapkan</button>
+                <button class="btn btn-sm btn-ht-primary py-1 px-3" type="submit"><i class="bi bi-search me-1"></i> Cari / Terapkan</button>
+                @if(request('search'))
+                    <a href="{{ route('shop.catalog', ['category' => request('category', 'All'), 'sort' => $sort]) }}" class="btn btn-sm btn-ht-outline py-1 px-3" title="Reset Pencarian">Reset</a>
+                @endif
             </form>
 
             <div class="row g-4 gs-stagger-group">
-                @foreach($products as $product)
+                @forelse($products as $product)
                 <div class="col-md-6 col-lg-4 gs-stagger-item">
                     <div class="card bg-white border h-100 d-flex flex-column ht-card ht-product-card ht-skeleton-wrap overflow-hidden">
                         <div class="ht-skeleton-overlay">
@@ -122,7 +126,14 @@
                         </div>
                     </div>
                 </div>
-                @endforeach
+                @empty
+                <div class="col-12">
+                    <div class="bg-white border p-5 text-center text-muted">
+                        <i class="bi bi-search fs-2 d-block mb-2"></i>
+                        Produk tidak ditemukan. Coba ubah kata kunci atau kategori pencarian.
+                    </div>
+                </div>
+                @endforelse
             </div>
             <div class="d-flex justify-content-center mt-4">
                 {{ $products->links('pagination::bootstrap-5') }}

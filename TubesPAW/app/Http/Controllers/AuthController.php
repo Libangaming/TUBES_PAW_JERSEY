@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -119,6 +120,14 @@ class AuthController extends Controller
             'email.exists' => 'Email tersebut tidak terdaftar di sistem kami.',
         ]);
 
+        $user = User::where('email', $validated['email'])->firstOrFail();
+
+        if ($user->isAdmin()) {
+            return back()
+                ->withErrors(['email' => 'Reset password akun Pemilik/Staf hanya dapat dilakukan oleh Pemilik melalui menu Kelola Pengguna.'])
+                ->withInput($request->only('email'));
+        }
+
         $token = Str::random(64);
 
         DB::table('password_reset_tokens')->updateOrInsert(
@@ -129,9 +138,19 @@ class AuthController extends Controller
             ]
         );
 
-        return redirect()
-            ->route('password.reset', ['token' => $token, 'email' => $validated['email']])
-            ->with('success', 'Email terverifikasi! Silakan atur password baru kamu.');
+        $resetUrl = route('password.reset', ['token' => $token, 'email' => $validated['email']]);
+
+        Mail::raw(
+            "Halo {$user->name},\n\n"
+            . "Klik tautan berikut untuk mengatur ulang password akun Hoops & Threads Anda (berlaku 60 menit):\n"
+            . "{$resetUrl}\n\n"
+            . "Abaikan email ini jika Anda tidak merasa meminta reset password.",
+            function ($message) use ($user): void {
+                $message->to($user->email)->subject('Reset Password - Hoops & Threads');
+            }
+        );
+
+        return back()->with('success', 'Tautan reset password telah dikirim ke email terdaftar. (Untuk demo lokal, cek log di storage/logs/laravel.log).');
     }
 
     public function showResetPasswordForm(Request $request, string $token)
@@ -153,6 +172,14 @@ class AuthController extends Controller
             'password.min' => 'Password baru minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
+
+        $user = User::where('email', $validated['email'])->firstOrFail();
+
+        if ($user->isAdmin()) {
+            return back()
+                ->withErrors(['email' => 'Reset password akun Pemilik/Staf hanya dapat dilakukan oleh Pemilik melalui menu Kelola Pengguna.'])
+                ->withInput($request->only('email'));
+        }
 
         $record = DB::table('password_reset_tokens')
             ->where('email', $validated['email'])

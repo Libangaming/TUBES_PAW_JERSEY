@@ -5,7 +5,7 @@
     <div class="row justify-content-center">
         <div class="col-md-5 bg-white border p-4 p-md-5 ht-card gs-hero-stagger">
             <h2 class="font-display mb-1">FORGOT PASSWORD</h2>
-            <p class="small text-muted-ht mb-4">Masukkan email akun yang terdaftar untuk membuat password baru.</p>
+            <p class="small text-muted-ht mb-4">Masukkan email akun <strong>pelanggan</strong> yang terdaftar untuk menerima tautan reset password. Untuk akun Pemilik/Staf, reset password hanya dapat dilakukan oleh Pemilik melalui menu Kelola Pengguna.</p>
             <form action="{{ route('password.email') }}" method="POST">
                 @csrf
                 <div class="mb-4">

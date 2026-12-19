@@ -2,13 +2,6 @@
 @section('title', 'Template Custom Jersey')
 @section('page-title', 'Kelola Template Custom Jersey')
 @section('content')
-@if($errors->any())
-    <div class="alert alert-danger">
-        <strong>Data belum dapat disimpan:</strong>
-        <ul class="mb-0 mt-1">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-    </div>
-@endif
-
 <div class="row g-4">
     <div class="col-lg-4">
         <div class="bg-white border p-4 ht-card">

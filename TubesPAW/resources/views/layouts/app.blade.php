@@ -4,9 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Hoops & Threads | Courtside Sportswear')</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <style>
         :root { --primary: #AD3A05;
              --secondary: #E45742;
@@ -29,12 +28,12 @@
             flex-direction: column;
             background-color: var(--bg);
             color: var(--maroon);
-            font-family: 'Plus Jakarta Sans', sans-serif; }
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif; }
         main { 
             flex: 1 0 auto;
          }
         h1, h2, h3, h4, .font-display { 
-            font-family: 'Oswald', sans-serif; 
+            font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif; 
             text-transform: uppercase;
             letter-spacing: 0.5px; }
         .top-bar {
@@ -53,7 +52,7 @@
             border: 2px solid var(--maroon); 
             border-radius: 3px;
             padding: 4px 8px; 
-            font-family: 'Oswald', sans-serif; 
+            font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif; 
             font-weight: 700; 
             color: var(--maroon); 
         }
@@ -117,7 +116,7 @@
             color: #FFF9F2;
             border: 1px solid var(--maroon);
             border-radius: 3px;
-            font-family: 'Oswald', sans-serif;
+            font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif;
             letter-spacing: 1px;
             padding: 11px 22px;
             transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.28s ease;
@@ -146,7 +145,7 @@
             color: var(--maroon);
             border: 1px solid var(--maroon);
             border-radius: 3px;
-            font-family: 'Oswald', sans-serif;
+            font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif;
             letter-spacing: 1px;
             padding: 11px 22px;
             transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.28s ease;
@@ -300,7 +299,7 @@
                                         <button type="submit" class="btn btn-sm btn-ht-primary py-1 px-3 w-100">Logout</button>
                                     </form>
                                 </li>
-                                <li><span class="dropdown-item-text small text-muted pb-1"><span class="badge bg-light text-dark border rounded-pill px-2">{{ Auth::user()->isAdmin() ? 'Administrator' : 'Customer' }}</span></span></li>
+                                <li><span class="dropdown-item-text small text-muted pb-1"><span class="badge bg-light text-dark border rounded-pill px-2">{{ Auth::user()->roleLabel() }}</span></span></li>
                             </ul>
                         </div>
                     @else
@@ -320,19 +319,21 @@
                 <span class="border border-light px-2 py-1 fw-bold font-display me-2">H&T</span>
                 <span class="small">HOOPS & THREADS.CO — Courtside Sportswear & Custom Atelier</span>
             </div>
-            <div class="small opacity-75">© {{ date('Y') }} Kelomppok 5 TUBES PAW</div>
+            <div class="small opacity-75">© {{ date('Y') }} Kelompok 5 TUBES PAW</div>
         </div>
     </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ asset('vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
+    <script src="{{ asset('vendor/gsap/gsap.min.js') }}"></script>
+    <script src="{{ asset('vendor/gsap/ScrollTrigger.min.js') }}"></script>
     <script>
-        const swalBS = Swal.mixin({ customClass: { confirmButton: "btn btn-success ms-2", cancelButton: "btn btn-danger" }, buttonsStyling: false });
-        @if(session('success')) swalBS.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
-        @if(session('error')) swalBS.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
-        @if($errors->any() && !request()->routeIs('login')) swalBS.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
+        if (typeof Swal !== 'undefined') {
+            const swalBS = Swal.mixin({ customClass: { confirmButton: "btn btn-success ms-2", cancelButton: "btn btn-danger" }, buttonsStyling: false });
+            @if(session('success')) swalBS.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
+            @if(session('error')) swalBS.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
+            @if($errors->any() && !request()->routeIs('login')) swalBS.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
             const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -342,11 +343,7 @@
             const hideSkeletons = () => {
                 setTimeout(() => skeletonOverlays.forEach(el => el.classList.add('is-loaded')), 240);
             };
-            if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(hideSkeletons);
-            } else {
-                hideSkeletons();
-            }
+            hideSkeletons();
 
             window.htFlashShimmer = (wrapper, duration = 220) => {
                 const overlay = wrapper?.querySelector('.ht-skeleton-overlay');

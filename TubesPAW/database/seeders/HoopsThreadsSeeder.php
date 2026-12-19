@@ -3,8 +3,15 @@
 namespace Database\Seeders;
 
 use App\Models\CustomDesignTemplate;
+use App\Models\Order;
+use App\Models\OrderCheckout;
+use App\Models\OrderCustomDesign;
+use App\Models\OrderItem;
+use App\Models\OrderPayment;
+use App\Models\OrderProgress;
 use App\Models\Product;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -268,6 +275,353 @@ class HoopsThreadsSeeder extends Seeder
             ],
         ];
         foreach ($templates as $t) CustomDesignTemplate::updateOrCreate(['code' => $t['code']], $t);
+
+        $this->seedDemoOrders();
+    }
+
+    private function seedDemoOrders(): void
+    {
+        $nabil = User::where('email', 'nabil@gmail.com')->first();
+        $budi = User::updateOrCreate(['email' => 'budi@gmail.com'], [
+            'name' => 'Budi Santoso',
+            'password' => Hash::make('budi123'),
+            'role' => 'customer',
+            'whatsapp_number' => '081311223344',
+            'address' => 'Jl. Buah Batu No. 45, Kota Bandung',
+        ]);
+        $sinta = User::updateOrCreate(['email' => 'sinta@gmail.com'], [
+            'name' => 'Sinta Maharani',
+            'password' => Hash::make('sinta123'),
+            'role' => 'customer',
+            'whatsapp_number' => '081522334455',
+            'address' => 'Jl. Dago Pakar Barat No. 12, Kab. Bandung',
+        ]);
+
+        if (!$nabil) {
+            return;
+        }
+
+        $products = Product::all()->keyBy('sku');
+        $templates = CustomDesignTemplate::all()->keyBy('code');
+
+        $regularDemoOrders = [
+            [
+                'order_code' => 'HTC-DEMO01',
+                'user' => $nabil,
+                'created_at' => Carbon::now()->subMonths(4)->setDay(12),
+                'status' => 'completed',
+                'payment_method' => 'qris',
+                'payment_status' => 'paid_in_full',
+                'stage_code' => 'pengiriman',
+                'stage_label' => '8. Pengiriman (Selesai)',
+                'stage_step' => 8,
+                'courier_name' => 'JNE',
+                'tracking_number' => 'JNE2026000101',
+                'items' => [
+                    ['sku' => 'HT-JRS-01', 'size' => 'L', 'quantity' => 2],
+                ],
+            ],
+            [
+                'order_code' => 'HTC-DEMO02',
+                'user' => $budi,
+                'created_at' => Carbon::now()->subMonths(3)->setDay(18),
+                'status' => 'completed',
+                'payment_method' => 'transfer',
+                'payment_status' => 'paid_in_full',
+                'stage_code' => 'pengiriman',
+                'stage_label' => '8. Pengiriman (Diterima)',
+                'stage_step' => 8,
+                'courier_name' => 'SICEPAT',
+                'tracking_number' => 'SCP2026000202',
+                'items' => [
+                    ['sku' => 'HT-STW-02', 'size' => 'XL', 'quantity' => 1],
+                    ['sku' => 'HT-ACC-01', 'size' => 'L', 'quantity' => 2],
+                ],
+            ],
+            [
+                'order_code' => 'HTC-DEMO03',
+                'user' => $sinta,
+                'created_at' => Carbon::now()->subMonths(1)->setDay(8),
+                'status' => 'shipped',
+                'payment_method' => 'qris',
+                'payment_status' => 'paid_in_full',
+                'stage_code' => 'pengiriman',
+                'stage_label' => '8. Pengiriman',
+                'stage_step' => 8,
+                'courier_name' => 'J&T EXPRESS',
+                'tracking_number' => 'JT2026000303',
+                'items' => [
+                    ['sku' => 'HT-STW-04', 'size' => 'M', 'quantity' => 1],
+                ],
+            ],
+            [
+                'order_code' => 'HTC-DEMO04',
+                'user' => $nabil,
+                'created_at' => Carbon::now()->subDays(4),
+                'status' => 'ready_to_ship',
+                'payment_method' => 'transfer',
+                'payment_status' => 'paid_in_full',
+                'stage_code' => 'finishing_packing',
+                'stage_label' => '7. Finishing & packing',
+                'stage_step' => 7,
+                'courier_name' => null,
+                'tracking_number' => null,
+                'items' => [
+                    ['sku' => 'HT-JRS-05', 'size' => 'L', 'quantity' => 1],
+                    ['sku' => 'HT-ACC-02', 'size' => 'L', 'quantity' => 1],
+                ],
+            ],
+        ];
+
+        foreach ($regularDemoOrders as $data) {
+            $orderItems = [];
+            $subtotal = 0;
+            foreach ($data['items'] as $entry) {
+                $product = $products->get($entry['sku']);
+                if (!$product) {
+                    continue;
+                }
+                $lineTotal = (float) $product->price * $entry['quantity'];
+                $subtotal += $lineTotal;
+                $orderItems[] = [
+                    'product_id' => $product->id,
+                    'size' => $entry['size'],
+                    'quantity' => $entry['quantity'],
+                    'price' => $product->price,
+                ];
+            }
+
+            if (empty($orderItems)) {
+                continue;
+            }
+
+            $shipping = $subtotal >= 750000 ? 0 : 25000;
+            $grandTotal = $subtotal + $shipping;
+            $isPaid = $data['payment_status'] === 'paid_in_full';
+
+            $order = Order::updateOrCreate(
+                ['order_code' => $data['order_code']],
+                [
+                    'user_id' => $data['user']->id,
+                    'order_type' => 'regular',
+                    'subtotal' => $subtotal,
+                    'shipping_cost' => $shipping,
+                    'grand_total' => $grandTotal,
+                    'status' => $data['status'],
+                ]
+            );
+            $order->forceFill([
+                'created_at' => $data['created_at'],
+                'updated_at' => $data['created_at'],
+            ])->saveQuietly();
+
+            OrderCheckout::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'recipient_name' => $data['user']->name,
+                    'whatsapp_number' => $data['user']->whatsapp_number ?? '081234567890',
+                    'shipping_address' => $data['user']->address ?? 'Bandung',
+                    'courier_name' => $data['courier_name'],
+                    'tracking_number' => $data['tracking_number'],
+                    'shipped_at' => $data['courier_name'] ? $data['created_at']->copy()->addDays(2) : null,
+                ]
+            );
+
+            OrderPayment::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'payment_method' => $data['payment_method'],
+                    'payment_scheme' => 'full_payment',
+                    'payment_status' => $data['payment_status'],
+                    'paid_amount' => $isPaid ? $grandTotal : 0,
+                    'remaining_amount' => $isPaid ? 0 : $grandTotal,
+                    'paid_at' => $isPaid ? $data['created_at']->copy()->addHours(2) : null,
+                ]
+            );
+
+            OrderProgress::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'stage_code' => $data['stage_code'],
+                    'stage_label' => $data['stage_label'],
+                    'stage_step' => $data['stage_step'],
+                ]
+            );
+
+            OrderItem::where('order_id', $order->id)->delete();
+            foreach ($orderItems as $item) {
+                OrderItem::create(array_merge(['order_id' => $order->id], $item));
+            }
+        }
+
+        $customDemoOrders = [
+            [
+                'order_code' => 'HTC-DEMO05',
+                'user' => $nabil,
+                'template_code' => 'TPL-A',
+                'created_at' => Carbon::now()->subMonths(2)->setDay(15),
+                'status' => 'completed',
+                'team_name' => 'TELKOM BALLERS',
+                'sport' => 'Basketball',
+                'jersey_type' => 'Pro Game Jersey',
+                'qty' => 12,
+                'payment_method' => 'transfer',
+                'payment_scheme' => 'dp_50',
+                'payment_status' => 'paid_in_full',
+                'stage_code' => 'pengiriman',
+                'stage_label' => '8. Pengiriman (Selesai)',
+                'stage_step' => 8,
+                'courier_name' => 'JNE',
+                'tracking_number' => 'JNE2026000505',
+                'description' => 'Kerah V-neck krem dengan nomor punggung sablon emas.',
+            ],
+            [
+                'order_code' => 'HTC-DEMO06',
+                'user' => $budi,
+                'template_code' => 'TPL-B',
+                'created_at' => Carbon::now()->subMonths(1)->setDay(22),
+                'status' => 'in_production',
+                'team_name' => 'BUAH BATU HOOPS',
+                'sport' => 'Basketball',
+                'jersey_type' => 'Replica Jersey',
+                'qty' => 10,
+                'payment_method' => 'qris',
+                'payment_scheme' => 'full_payment',
+                'payment_status' => 'paid_in_full',
+                'stage_code' => 'printing_sublimasi',
+                'stage_label' => '3. Printing sublimasi',
+                'stage_step' => 3,
+                'courier_name' => null,
+                'tracking_number' => null,
+                'description' => 'Panel samping kombinasi navy dan oranye.',
+            ],
+            [
+                'order_code' => 'HTC-DEMO07',
+                'user' => $sinta,
+                'template_code' => 'TPL-C',
+                'created_at' => Carbon::now()->subDays(9),
+                'status' => 'waiting_final_payment',
+                'team_name' => 'DAGO TITANS',
+                'sport' => 'Basketball',
+                'jersey_type' => 'Pro Game Jersey',
+                'qty' => 8,
+                'payment_method' => 'transfer',
+                'payment_scheme' => 'dp_50',
+                'payment_status' => 'dp_verified',
+                'stage_code' => 'finalisasi_desain_ukuran',
+                'stage_label' => '2. Finalisasi desain & ukuran',
+                'stage_step' => 2,
+                'courier_name' => null,
+                'tracking_number' => null,
+                'description' => 'Tambahkan logo sponsor kecil di bahu kanan.',
+            ],
+            [
+                'order_code' => 'HTC-DEMO08',
+                'user' => $nabil,
+                'template_code' => 'TPL-D',
+                'created_at' => Carbon::now()->subDays(2),
+                'status' => 'waiting_admin_approval',
+                'team_name' => 'BOJONGSOANG FIVE',
+                'sport' => 'Football',
+                'jersey_type' => 'Training Jersey',
+                'qty' => 6,
+                'payment_method' => 'qris',
+                'payment_scheme' => 'dp_50',
+                'payment_status' => 'unpaid',
+                'stage_code' => 'menunggu_approval',
+                'stage_label' => 'Menunggu Approval Desain',
+                'stage_step' => 0,
+                'courier_name' => null,
+                'tracking_number' => null,
+                'description' => 'Potongan oversize dengan aksen garis putih tipis.',
+            ],
+        ];
+
+        foreach ($customDemoOrders as $data) {
+            $template = $templates->get($data['template_code']);
+            if (!$template) {
+                continue;
+            }
+
+            $subtotal = (float) $template->base_price * $data['qty'];
+            $shipping = $subtotal >= 750000 ? 0 : 25000;
+            $grandTotal = $subtotal + $shipping;
+
+            $paidAmount = match ($data['payment_status']) {
+                'paid_in_full' => $grandTotal,
+                'dp_verified' => $grandTotal * 0.5,
+                default => 0,
+            };
+            $remainingAmount = match ($data['payment_status']) {
+                'paid_in_full' => 0,
+                'dp_verified' => $grandTotal - $paidAmount,
+                default => $data['payment_scheme'] === 'dp_50' ? ($grandTotal * 0.5) : $grandTotal,
+            };
+
+            $order = Order::updateOrCreate(
+                ['order_code' => $data['order_code']],
+                [
+                    'user_id' => $data['user']->id,
+                    'order_type' => 'custom',
+                    'subtotal' => $subtotal,
+                    'shipping_cost' => $shipping,
+                    'grand_total' => $grandTotal,
+                    'status' => $data['status'],
+                ]
+            );
+            $order->forceFill([
+                'created_at' => $data['created_at'],
+                'updated_at' => $data['created_at'],
+            ])->saveQuietly();
+
+            OrderCheckout::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'recipient_name' => $data['user']->name,
+                    'whatsapp_number' => $data['user']->whatsapp_number ?? '081234567890',
+                    'shipping_address' => $data['user']->address ?? 'Bandung',
+                    'courier_name' => $data['courier_name'],
+                    'tracking_number' => $data['tracking_number'],
+                    'shipped_at' => $data['courier_name'] ? $data['created_at']->copy()->addDays(5) : null,
+                ]
+            );
+
+            OrderPayment::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'payment_method' => $data['payment_method'],
+                    'payment_scheme' => $data['payment_scheme'],
+                    'payment_status' => $data['payment_status'],
+                    'paid_amount' => $paidAmount,
+                    'remaining_amount' => $remainingAmount,
+                    'paid_at' => $data['payment_status'] === 'paid_in_full' ? $data['created_at']->copy()->addDays(1) : null,
+                ]
+            );
+
+            OrderProgress::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'stage_code' => $data['stage_code'],
+                    'stage_label' => $data['stage_label'],
+                    'stage_step' => $data['stage_step'],
+                    'sample_confirmed_at' => $data['stage_step'] >= 1 ? $data['created_at']->copy()->addDays(1) : null,
+                ]
+            );
+
+            OrderCustomDesign::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'custom_design_template_id' => $template->id,
+                    'sport' => $data['sport'],
+                    'jersey_type' => $data['jersey_type'],
+                    'sleeve_type' => $template->sleeve_type,
+                    'fit_type' => $template->fit_type,
+                    'team_name' => $data['team_name'],
+                    'custom_qty' => $data['qty'],
+                    'custom_description' => $data['description'],
+                ]
+            );
+        }
     }
 
     private function generateProductSvg(string $name, string $category, string $color, string $label, string $sku): string

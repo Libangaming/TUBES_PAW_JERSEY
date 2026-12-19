@@ -4,14 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Admin Panel | Hoops & Threads')</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <style>
         :root { --primary: #AD3A05; --secondary: #E45742; --dark: #F3E6D5; --maroon: #800020; }
         html { font-size: 12px; }
-        body { background: #F8F5F1; font-family: 'Plus Jakarta Sans', sans-serif; }
-        .font-display { font-family: 'Oswald', sans-serif; text-transform: uppercase; }
+        body { background: #F8F5F1; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        .font-display { font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif; text-transform: uppercase; }
         .sidebar {
             width: 205px;
             min-height: 100vh;
@@ -21,8 +20,11 @@
             display: flex;
             flex-direction: column;
         }
-        .sidebar .nav-link { color: rgba(255,249,242,0.85); padding: 10px 18px; border-left: 4px solid transparent; font-size: 0.92rem; }
-        .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(173,58,5,0.45); color: #FFF; border-left-color: var(--secondary); }
+        .sidebar .nav-link,
+        .admin-offcanvas .nav-link { color: rgba(255,249,242,0.85); padding: 10px 18px; border-left: 4px solid transparent; font-size: 0.92rem; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active,
+        .admin-offcanvas .nav-link:hover, .admin-offcanvas .nav-link.active { background: rgba(173,58,5,0.45); color: #FFF; border-left-color: var(--secondary); }
+        .admin-offcanvas { background: var(--maroon); color: #FFF9F2; width: 240px !important; }
         .content-wrap { margin-left: 205px; }
         .btn-ht-primary {
             position: relative;
@@ -155,12 +157,12 @@
             0% { background-position: 200% 0; }
             100% { background-position: -200% 0; }
         }
-        @media (max-width: 768px) { .sidebar { position: relative; width: 100%; min-height: auto; } .content-wrap { margin-left: 0; } }
+        @media (max-width: 991.98px) { .content-wrap { margin-left: 0; } }
     </style>
     @stack('styles')
 </head>
 <body>
-    <div class="sidebar p-0">
+    <div class="sidebar p-0 d-none d-lg-flex">
         <div class="p-3 border-bottom border-light border-opacity-10">
             <span class="border border-light px-2 py-1 fw-bold font-display">H&T</span>
             <span class="ms-2 fw-bold small">ADMIN WORKSPACE</span>
@@ -174,8 +176,8 @@
             @if(Auth::user()->isOwner())
                 <a class="nav-link {{ request()->routeIs('admin.templates*') ? 'active' : '' }}" href="{{ route('admin.templates') }}"><i class="bi bi-palette me-2"></i> Template Custom</a>
                 <a class="nav-link {{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}"><i class="bi bi-people me-2"></i> Kelola Pengguna</a>
+                <a class="nav-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan Penjualan</a>
             @endif
-            <a class="nav-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan Penjualan</a>
             <hr class="border-light opacity-25 mx-3">
             <a class="nav-link" href="{{ route('home') }}"><i class="bi bi-shop me-2"></i> Lihat Toko</a>
         </nav>
@@ -191,9 +193,49 @@
         </div>
     </div>
 
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start admin-offcanvas d-lg-none" tabindex="-1" id="adminMobileSidebar" aria-labelledby="adminMobileSidebarLabel">
+        <div class="offcanvas-header border-bottom border-light border-opacity-10">
+            <h6 class="offcanvas-title mb-0" id="adminMobileSidebarLabel">
+                <span class="border border-light px-2 py-1 fw-bold font-display">H&T</span>
+                <span class="ms-2 fw-bold small">ADMIN WORKSPACE</span>
+            </h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Tutup menu"></button>
+        </div>
+        <div class="offcanvas-body p-0 d-flex flex-column">
+            <nav class="nav flex-column mt-2 flex-grow-1">
+                @if(Auth::user()->isAdmin())
+                    <a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+                @endif
+                <a class="nav-link {{ request()->routeIs('admin.orders') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><i class="bi bi-bag-check me-2"></i> Kelola Pesanan</a>
+                <a class="nav-link {{ request()->routeIs('admin.products') ? 'active' : '' }}" href="{{ route('admin.products') }}"><i class="bi bi-box-seam me-2"></i> Master Produk</a>
+                @if(Auth::user()->isOwner())
+                    <a class="nav-link {{ request()->routeIs('admin.templates*') ? 'active' : '' }}" href="{{ route('admin.templates') }}"><i class="bi bi-palette me-2"></i> Template Custom</a>
+                    <a class="nav-link {{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}"><i class="bi bi-people me-2"></i> Kelola Pengguna</a>
+                    <a class="nav-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan Penjualan</a>
+                @endif
+                <hr class="border-light opacity-25 mx-3">
+                <a class="nav-link" href="{{ route('home') }}"><i class="bi bi-shop me-2"></i> Lihat Toko</a>
+            </nav>
+            <div class="mt-auto p-3 border-top border-light border-opacity-10">
+                <form action="{{ route('logout') }}" method="POST" class="m-0">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-light rounded-0 w-100 d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-box-arrow-left"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="content-wrap">
-        <header class="bg-white border-bottom px-4 py-3 d-flex justify-content-between align-items-center admin-header">
-            <h6 class="mb-0 fw-bold text-uppercase" style="color: var(--maroon);">@yield('page-title')</h6>
+        <header class="bg-white border-bottom px-3 px-md-4 py-3 d-flex justify-content-between align-items-center gap-2 admin-header">
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm btn-ht-outline d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminMobileSidebar" aria-controls="adminMobileSidebar" aria-label="Buka menu navigasi">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <h6 class="mb-0 fw-bold text-uppercase" style="color: var(--maroon);">@yield('page-title')</h6>
+            </div>
 
             <!-- Profil Admin dipindah ke pojok kanan atas (gaya seperti profile customer) -->
             <div class="dropdown">
@@ -216,16 +258,32 @@
                 </ul>
             </div>
         </header>
-        <main class="p-4">@yield('content')</main>
+        <main class="p-3 p-md-4">
+            @if($errors->any())
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <strong>Data belum dapat disimpan:</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @endif
+            @yield('content')
+        </main>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ asset('vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
+    <script src="{{ asset('vendor/gsap/gsap.min.js') }}"></script>
+    <script src="{{ asset('vendor/gsap/ScrollTrigger.min.js') }}"></script>
     <script>
-        @if(session('success')) Swal.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
-        @if(session('error')) Swal.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
+        if (typeof Swal !== 'undefined') {
+            @if(session('success')) Swal.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
+            @if(session('error')) Swal.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
+            @if($errors->any()) Swal.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
             const overlays = document.querySelectorAll('.ht-skeleton-overlay');

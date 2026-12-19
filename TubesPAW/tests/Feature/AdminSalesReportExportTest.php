@@ -15,16 +15,16 @@ class AdminSalesReportExportTest extends TestCase
 
     public function test_sales_report_downloads_as_excel_compatible_csv(): void
     {
-        $admin = User::create([
-            'name' => 'Staf',
-            'email' => 'staff@example.com',
+        $owner = User::create([
+            'name' => 'Pemilik',
+            'email' => 'owner@example.com',
             'password' => 'password',
-            'role' => 'admin',
+            'role' => 'owner',
         ]);
 
         $order = Order::create([
             'order_code' => 'TEST-ORDER-001',
-            'user_id' => $admin->id,
+            'user_id' => $owner->id,
             'order_type' => 'regular',
             'subtotal' => 100000,
             'grand_total' => 100000,
@@ -47,7 +47,7 @@ class AdminSalesReportExportTest extends TestCase
             'remaining_amount' => 0,
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.reports', ['export' => 'excel']));
+        $response = $this->actingAs($owner)->get(route('admin.reports', ['export' => 'excel']));
 
         $response->assertOk();
         $response->assertHeader('content-type', 'text/csv; charset=UTF-8');
@@ -57,5 +57,19 @@ class AdminSalesReportExportTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $this->assertStringContainsString('TEST-ORDER-001', $csv);
         $this->assertStringContainsString('Customer', $csv);
+    }
+
+    public function test_staff_cannot_access_sales_report_or_exports(): void
+    {
+        $staff = User::create([
+            'name' => 'Staf',
+            'email' => 'staff@example.com',
+            'password' => 'password',
+            'role' => 'admin',
+        ]);
+
+        $this->actingAs($staff)->get(route('admin.reports'))->assertForbidden();
+        $this->actingAs($staff)->get(route('admin.reports', ['export' => 'excel']))->assertForbidden();
+        $this->actingAs($staff)->get(route('admin.reports', ['export' => 'pdf']))->assertForbidden();
     }
 }

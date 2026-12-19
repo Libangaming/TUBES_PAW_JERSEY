@@ -1,6 +1,12 @@
 <?php
 
-use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\TemplateController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProfileController;
@@ -46,38 +52,39 @@ Route::middleware('auth')->group(function () {
 
 // Shared owner and staff workspace: orders and stock management.
 Route::middleware(['auth', 'role:owner,admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
-    Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/profile', [AdminProfileController::class, 'edit'])->name('profile');
+    Route::put('/profile', [AdminProfileController::class, 'update'])->name('profile.update');
 
-    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
-    Route::get('/sales-report', [AdminController::class, 'salesReport'])->name('reports');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
-    Route::get('/orders/{orderCode}/receipt', [AdminController::class, 'showOrderReceipt'])->name('orders.receipt');
-    Route::post('/orders/{id}/approve', [AdminController::class, 'approveOrder'])->name('orders.approve');
-    Route::post('/orders/{id}/reject', [AdminController::class, 'rejectOrder'])->name('orders.reject');
-    Route::post('/orders/{id}/progress', [AdminController::class, 'updateProgress'])->name('orders.progress');
-    Route::post('/orders/{id}/ship', [AdminController::class, 'shipOrder'])->name('orders.ship');
-    Route::post('/orders/{id}/complete', [AdminController::class, 'completeOrder'])->name('orders.complete');
-    Route::delete('/orders/{id}', [AdminController::class, 'destroyOrder'])->name('orders.destroy');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders');
+    Route::get('/orders/{orderCode}/receipt', [OrderController::class, 'showReceipt'])->name('orders.receipt');
+    Route::post('/orders/{id}/approve', [OrderController::class, 'approve'])->name('orders.approve');
+    Route::post('/orders/{id}/reject', [OrderController::class, 'reject'])->name('orders.reject');
+    Route::post('/orders/{id}/progress', [OrderController::class, 'updateProgress'])->name('orders.progress');
+    Route::post('/orders/{id}/ship', [OrderController::class, 'ship'])->name('orders.ship');
+    Route::post('/orders/{id}/complete', [OrderController::class, 'complete'])->name('orders.complete');
+    Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
-    Route::get('/products', [AdminController::class, 'products'])->name('products');
-    Route::put('/products/{id}/stock', [AdminController::class, 'updateProductStock'])->name('products.stock');
+    Route::get('/products', [ProductController::class, 'index'])->name('products');
+    Route::put('/products/{id}/stock', [ProductController::class, 'updateStock'])->name('products.stock');
 });
 
-// Owner-only workspace: reports, master templates, and user administration.
+// Owner-only workspace: reports, master products/templates, and user administration.
 Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->group(function () {
-    Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');
-    Route::put('/products/{id}', [AdminController::class, 'updateProduct'])->name('products.update');
-    Route::delete('/products/{id}', [AdminController::class, 'destroyProduct'])->name('products.destroy');
+    Route::get('/sales-report', [ReportController::class, 'salesReport'])->name('reports');
 
-    Route::get('/templates', [AdminController::class, 'templates'])->name('templates');
-    Route::post('/templates', [AdminController::class, 'storeTemplate'])->name('templates.store');
-    Route::put('/templates/{id}', [AdminController::class, 'updateTemplate'])->name('templates.update');
-    Route::delete('/templates/{id}', [AdminController::class, 'destroyTemplate'])->name('templates.destroy');
+    Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+    Route::put('/products/{id}', [ProductController::class, 'update'])->name('products.update');
+    Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
 
-    Route::get('/users', [AdminController::class, 'users'])->name('users');
-    Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
-    Route::put('/users/{id}', [AdminController::class, 'updateUser'])->name('users.update');
-    Route::delete('/users/{id}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+    Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
+    Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');
+    Route::put('/templates/{id}', [TemplateController::class, 'update'])->name('templates.update');
+    Route::delete('/templates/{id}', [TemplateController::class, 'destroy'])->name('templates.destroy');
+
+    Route::get('/users', [UserController::class, 'index'])->name('users');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
+    Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
 });

@@ -138,26 +138,28 @@
         <h5 class="font-display mb-0">TRANSAKSI TERBARU</h5>
         <a href="{{ route('admin.orders') }}" class="btn btn-sm btn-ht-primary">Kelola Semua →</a>
     </div>
-    <table class="table align-middle mb-0">
-        <thead class="table-light small"><tr><th>KODE</th><th>CUSTOMER</th><th>TIPE</th><th>TOTAL</th><th>TAHAP PROGRES</th></tr></thead>
-        <tbody>
-            @foreach($recentOrders as $r)
-            <tr class="gs-admin-row">
-                <td class="fw-bold">{{ $r->order_code }}</td>
-                <td>{{ $r->checkout?->recipient_name ?? ($r->user?->name ?? '-') }}</td>
-                <td>{{ strtoupper($r->order_type) }}</td>
-                <td>Rp {{ number_format($r->grand_total,0,',','.') }}</td>
-                <td>{{ $r->progress?->stage_label ?? strtoupper(str_replace('_',' ',$r->status)) }}</td>
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light small"><tr><th>KODE</th><th>CUSTOMER</th><th>TIPE</th><th>TOTAL</th><th>TAHAP PROGRES</th></tr></thead>
+            <tbody>
+                @foreach($recentOrders as $r)
+                <tr class="gs-admin-row">
+                    <td class="fw-bold">{{ $r->order_code }}</td>
+                    <td>{{ $r->checkout?->recipient_name ?? ($r->user?->name ?? '-') }}</td>
+                    <td>{{ strtoupper($r->order_type) }}</td>
+                    <td>Rp {{ number_format($r->grand_total,0,',','.') }}</td>
+                    <td>{{ $r->progress?->stage_label ?? strtoupper(str_replace('_',' ',$r->status)) }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>
 @endsection
 
 @if(auth()->user()->isOwner())
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         if (typeof Chart === 'undefined') return;

@@ -8,23 +8,60 @@
         <h5 class="font-display mb-3">TAMBAH PRODUK BARU</h5>
         <form action="{{ route('admin.products.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
-            <div class="mb-2"><label class="small fw-bold">SKU</label><input type="text" name="sku" class="form-control rounded-0" required></div>
-            <div class="mb-2"><label class="small fw-bold">NAMA PRODUK</label><input type="text" name="name" class="form-control rounded-0" required></div>
-            <div class="mb-2"><label class="small fw-bold">KATEGORI</label><select name="category" class="form-select rounded-0"><option>Jerseys</option><option>Streetwear</option><option>Accessories</option></select></div>
-            <div class="row g-2 mb-2">
-                <div class="col-6"><label class="small fw-bold">HARGA</label><input type="number" name="price" class="form-control rounded-0" required></div>
-                <div class="col-6"><label class="small fw-bold">STOK</label><input type="number" name="stock" class="form-control rounded-0" value="20" required></div>
+            <div class="mb-2">
+                <label class="small fw-bold">SKU</label>
+                <input type="text" name="sku" value="{{ old('sku') }}" class="form-control rounded-0 @error('sku') is-invalid @enderror" required>
+                @error('sku')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="mb-2">
+                <label class="small fw-bold">NAMA PRODUK</label>
+                <input type="text" name="name" value="{{ old('name') }}" class="form-control rounded-0 @error('name') is-invalid @enderror" required>
+                @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="mb-2">
+                <label class="small fw-bold">KATEGORI</label>
+                <select name="category" class="form-select rounded-0 @error('category') is-invalid @enderror">
+                    @foreach(['Jerseys', 'Streetwear', 'Accessories'] as $category)
+                        <option value="{{ $category }}" @selected(old('category', 'Jerseys') === $category)>{{ $category }}</option>
+                    @endforeach
+                </select>
+                @error('category')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="row g-2 mb-2">
-                <div class="col-6"><label class="small fw-bold">BADGE (OPSIONAL)</label><input type="text" name="badge" class="form-control rounded-0" placeholder="NEW / HOT"></div>
-                <div class="col-6"><label class="small fw-bold">WARNA CADANGAN</label><input type="color" name="color_hex" class="form-control form-control-color w-100 rounded-0" value="#800020"></div>
+                <div class="col-6">
+                    <label class="small fw-bold">HARGA</label>
+                    <input type="number" name="price" value="{{ old('price') }}" class="form-control rounded-0 @error('price') is-invalid @enderror" min="10000" required>
+                    @error('price')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-6">
+                    <label class="small fw-bold">STOK</label>
+                    <input type="number" name="stock" value="{{ old('stock', 20) }}" class="form-control rounded-0 @error('stock') is-invalid @enderror" min="0" required>
+                    @error('stock')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <label class="small fw-bold">BADGE (OPSIONAL)</label>
+                    <input type="text" name="badge" value="{{ old('badge') }}" class="form-control rounded-0 @error('badge') is-invalid @enderror" placeholder="NEW / HOT">
+                    @error('badge')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-6">
+                    <label class="small fw-bold">WARNA CADANGAN</label>
+                    <input type="color" name="color_hex" value="{{ old('color_hex', '#800020') }}" class="form-control form-control-color w-100 rounded-0 @error('color_hex') is-invalid @enderror">
+                    @error('color_hex')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
             </div>
             <div class="mb-2">
                 <label class="small fw-bold">FOTO PRODUK (JPG/PNG/WEBP, MAX 2MB)</label>
-                <input type="file" name="image" id="productImageInput" class="form-control rounded-0" accept="image/*">
+                <input type="file" name="image" id="productImageInput" class="form-control rounded-0 @error('image') is-invalid @enderror" accept="image/*">
+                @error('image')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 <img id="productImagePreview" src="#" alt="Preview" class="mt-2 border d-none" style="width: 100%; max-height: 140px; object-fit: cover;">
             </div>
-            <div class="mb-3"><label class="small fw-bold">DESKRIPSI</label><textarea name="description" rows="2" class="form-control rounded-0" placeholder="Deskripsi singkat produk..."></textarea></div>
+            <div class="mb-3">
+                <label class="small fw-bold">DESKRIPSI</label>
+                <textarea name="description" rows="2" class="form-control rounded-0 @error('description') is-invalid @enderror" placeholder="Deskripsi singkat produk...">{{ old('description') }}</textarea>
+                @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
             <button class="btn btn-ht-primary w-100">SIMPAN PRODUK</button>
         </form>
     </div>
@@ -33,9 +70,15 @@
     <div class="{{ auth()->user()->isOwner() ? 'col-md-8' : 'col-12' }} bg-white border p-3 ht-card gs-admin-card">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h5 class="font-display mb-0">DAFTAR PRODUK TOKO</h5>
-            <form method="GET" action="{{ route('admin.products') }}" class="d-flex gap-1">
-                <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm rounded-0" style="min-width: 210px;" placeholder="Cari SKU, nama, kategori...">
-                <select name="sort" class="form-select form-select-sm rounded-0" aria-label="Urutkan produk">
+            <form method="GET" action="{{ route('admin.products') }}" class="d-flex flex-wrap gap-1">
+                <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm rounded-0" style="min-width: 190px;" placeholder="Cari SKU, nama, kategori...">
+                <select name="category" class="form-select form-select-sm rounded-0" aria-label="Filter kategori produk" style="width: auto;">
+                    <option value="">Semua Kategori</option>
+                    @foreach(['Jerseys', 'Streetwear', 'Accessories'] as $category)
+                        <option value="{{ $category }}" @selected(request('category') === $category)>{{ $category }}</option>
+                    @endforeach
+                </select>
+                <select name="sort" class="form-select form-select-sm rounded-0" aria-label="Urutkan produk" style="width: auto;">
                     <option value="newest" @selected($sort === 'newest')>Terbaru</option>
                     <option value="name_asc" @selected($sort === 'name_asc')>Nama A-Z</option>
                     <option value="name_desc" @selected($sort === 'name_desc')>Nama Z-A</option>
@@ -45,8 +88,8 @@
                     <option value="stock_desc" @selected($sort === 'stock_desc')>Stok tertinggi</option>
                 </select>
                 <button type="submit" class="btn btn-sm btn-dark rounded-0"><i class="bi bi-search"></i></button>
-                @if(request('search'))
-                    <a href="{{ route('admin.products') }}" class="btn btn-sm btn-outline-secondary rounded-0" title="Reset Pencarian"><i class="bi bi-x-lg"></i></a>
+                @if(request('search') || request('category'))
+                    <a href="{{ route('admin.products') }}" class="btn btn-sm btn-outline-secondary rounded-0" title="Reset Pencarian & Filter"><i class="bi bi-x-lg"></i></a>
                 @endif
             </form>
         </div>

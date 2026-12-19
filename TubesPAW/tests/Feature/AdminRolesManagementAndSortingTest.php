@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CustomDesignTemplate;
 use App\Models\Order;
 use App\Models\OrderCustomDesign;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,7 +34,7 @@ class AdminRolesManagementAndSortingTest extends TestCase
             ->assertSee('PESANAN SELESAI')
             ->assertDontSee('chartTotalBuyers')
             ->assertDontSee('TOTAL DANA MASUK');
-        $this->actingAs($staff)->get(route('admin.reports'))->assertOk();
+        $this->actingAs($staff)->get(route('admin.reports'))->assertForbidden();
         $this->actingAs($staff)->get(route('admin.templates'))->assertForbidden();
         $this->actingAs($staff)->get(route('admin.users'))->assertForbidden();
 
@@ -218,6 +219,89 @@ class AdminRolesManagementAndSortingTest extends TestCase
 
         $this->actingAs($staff)->get(route('admin.products', ['sort' => 'name;drop table users']))
             ->assertOk();
+    }
+
+    public function test_catalog_search_and_admin_filters_work_correctly(): void
+    {
+        $owner = $this->createUser('owner');
+        $staff = $this->createUser('admin');
+        $this->createProduct('SKU-JRS-1', 'Crimson Court Jersey', 250000);
+        Product::create([
+            'sku' => 'SKU-STW-1',
+            'name' => 'Tunnel Fleece Hoodie',
+            'category' => 'Streetwear',
+            'price' => 450000,
+            'stock' => 5,
+            'color_hex' => '#111111',
+        ]);
+
+        $this->get(route('shop.catalog', ['search' => 'Tunnel']))
+            ->assertOk()
+            ->assertSee('Tunnel Fleece Hoodie')
+            ->assertDontSee('Crimson Court Jersey');
+
+        $this->actingAs($staff)->get(route('admin.products', ['category' => 'Streetwear']))
+            ->assertOk()
+            ->assertSee('Tunnel Fleece Hoodie')
+            ->assertDontSee('Crimson Court Jersey');
+
+        $regularOrder = $this->createOrder($owner, 'REG-FILTER', 100000);
+        $customOrder = Order::create([
+            'order_code' => 'CUS-FILTER',
+            'user_id' => $owner->id,
+            'order_type' => 'custom',
+            'subtotal' => 400000,
+            'shipping_cost' => 25000,
+            'grand_total' => 425000,
+            'status' => 'waiting_admin_approval',
+        ]);
+
+        $this->actingAs($staff)->get(route('admin.orders', ['type' => 'custom']))
+            ->assertOk()
+            ->assertSee($customOrder->order_code)
+            ->assertDontSee($regularOrder->order_code);
+    }
+
+    public function test_product_used_by_an_order_cannot_be_deleted(): void
+    {
+        $owner = $this->createUser('owner');
+        $product = $this->createProduct('SKU-LOCK', 'Locked Jersey', 150000);
+        $order = $this->createOrder($owner, 'ORDER-LOCK', 150000);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'size' => 'L',
+            'quantity' => 1,
+            'price' => 150000,
+        ]);
+
+        $this->actingAs($owner)
+            ->from(route('admin.products'))
+            ->delete(route('admin.products.destroy', $product->id))
+            ->assertRedirect(route('admin.products'))
+            ->assertSessionHas('error', 'Produk sudah memiliki riwayat transaksi dan tidak dapat dihapus.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+        $this->assertDatabaseHas('order_items', ['order_id' => $order->id, 'product_id' => $product->id]);
+    }
+
+    public function test_invalid_product_submission_returns_validation_errors(): void
+    {
+        $owner = $this->createUser('owner');
+        $this->createProduct('SKU-DUP', 'Existing Jersey', 150000);
+
+        $this->actingAs($owner)
+            ->from(route('admin.products'))
+            ->post(route('admin.products.store'), [
+                'sku' => 'SKU-DUP',
+                'name' => '',
+                'category' => 'Invalid',
+                'price' => 5000,
+                'stock' => -1,
+                'color_hex' => '#800020',
+            ])
+            ->assertRedirect(route('admin.products'))
+            ->assertSessionHasErrors(['sku', 'name', 'category', 'price', 'stock']);
     }
 
     private function createUser(string $role): User

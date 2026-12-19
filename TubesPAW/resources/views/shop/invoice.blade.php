@@ -134,7 +134,7 @@
                     @if($payment?->payment_method === 'qris')
                         <div class="p-3 text-center mb-3" style="background: var(--dark);">
                             <div class="small fw-bold mb-2">SCAN QRIS HOOPS & THREADS</div>
-                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=HOOPSTHREADS-{{ $order->order_code }}" alt="QRIS" class="border p-2 bg-white">
+                            <img src="{{ asset('images/qris-hoopsthreads.svg') }}" alt="QRIS Hoops &amp; Threads" width="170" height="200" class="border p-2 bg-white">
                             <div class="small text-muted-ht mt-2">NMID: ID1020260088192 • Hoops & Threads Indonesia</div>
                         </div>
                     @else
