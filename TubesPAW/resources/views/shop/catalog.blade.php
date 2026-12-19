@@ -72,10 +72,21 @@
         <div class="tab-pane fade {{ request('tab') !== 'custom' ? 'show active' : '' }}" id="tabCatalog" role="tabpanel" aria-labelledby="shopTabCatalog">
             <div class="d-flex gap-2 mb-4 flex-wrap">
                 @foreach(['All', 'Jerseys', 'Streetwear', 'Accessories'] as $cat)
-                    <a href="{{ route('shop.catalog', ['category' => $cat]) }}"
+                    <a href="{{ route('shop.catalog', ['category' => $cat, 'sort' => $sort]) }}"
                        class="btn btn-sm {{ request('category', 'All') === $cat ? 'btn-ht-primary' : 'btn-ht-outline' }} py-1 px-3">{{ $cat }}</a>
                 @endforeach
             </div>
+            <form method="GET" action="{{ route('shop.catalog') }}" class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                <input type="hidden" name="category" value="{{ request('category', 'All') }}">
+                <label for="catalogSort" class="small fw-bold">URUTKAN:</label>
+                <select id="catalogSort" name="sort" class="form-select form-select-sm" style="max-width: 220px;">
+                    <option value="newest" @selected($sort === 'newest')>Terbaru</option>
+                    <option value="name_asc" @selected($sort === 'name_asc')>Nama A-Z</option>
+                    <option value="price_asc" @selected($sort === 'price_asc')>Harga terendah</option>
+                    <option value="price_desc" @selected($sort === 'price_desc')>Harga tertinggi</option>
+                </select>
+                <button class="btn btn-sm btn-ht-outline" type="submit">Terapkan</button>
+            </form>
 
             <div class="row g-4 gs-stagger-group">
                 @foreach($products as $product)

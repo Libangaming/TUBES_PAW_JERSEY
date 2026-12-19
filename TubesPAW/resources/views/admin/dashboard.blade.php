@@ -33,14 +33,21 @@
     <div class="col-md-3 gs-admin-stat">
         <a href="{{ route('admin.orders', ['status' => 'completed']) }}" class="text-decoration-none text-reset d-block h-100">
             <div class="bg-white border p-3 ht-card h-100">
-                <small class="text-muted fw-bold">TOTAL DANA MASUK</small>
-                <h3 class="font-display text-success mb-0">Rp {{ number_format($stats['total_revenue'], 0, ',', '.') }}</h3>
-                <small class="text-muted">{{ $stats['completed'] }} selesai →</small>
+                @if(auth()->user()->isOwner())
+                    <small class="text-muted fw-bold">TOTAL DANA MASUK</small>
+                    <h3 class="font-display text-success mb-0">Rp {{ number_format($stats['total_revenue'], 0, ',', '.') }}</h3>
+                    <small class="text-muted">{{ $stats['completed'] }} selesai →</small>
+                @else
+                    <small class="text-muted fw-bold">PESANAN SELESAI</small>
+                    <h2 class="font-display text-success mb-0">{{ $stats['completed'] }}</h2>
+                    <small class="text-muted">Lihat pesanan selesai →</small>
+                @endif
             </div>
         </a>
     </div>
 </div>
 
+@if(auth()->user()->isOwner())
 <!-- 4 CHARTS SECTION -->
 <div class="row g-3 mb-4">
     <div class="col-lg-6">
@@ -119,6 +126,7 @@
         </div>
     </div>
 </div>
+@endif
 
 <div class="bg-white border p-4 ht-card gs-admin-card ht-skeleton-wrap">
     <div class="ht-skeleton-overlay">
@@ -147,6 +155,7 @@
 </div>
 @endsection
 
+@if(auth()->user()->isOwner())
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
@@ -245,3 +254,4 @@
     });
 </script>
 @endpush
+@endif

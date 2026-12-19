@@ -3,6 +3,7 @@
 @section('page-title', 'Master Produk Toko')
 @section('content')
 <div class="row g-4">
+    @if(auth()->user()->isOwner())
     <div class="col-md-4 bg-white border p-4 ht-card gs-admin-card">
         <h5 class="font-display mb-3">TAMBAH PRODUK BARU</h5>
         <form action="{{ route('admin.products.store') }}" method="POST" enctype="multipart/form-data">
@@ -27,12 +28,22 @@
             <button class="btn btn-ht-primary w-100">SIMPAN PRODUK</button>
         </form>
     </div>
+    @endif
 
-    <div class="col-md-8 bg-white border p-3 ht-card gs-admin-card">
+    <div class="{{ auth()->user()->isOwner() ? 'col-md-8' : 'col-12' }} bg-white border p-3 ht-card gs-admin-card">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h5 class="font-display mb-0">DAFTAR PRODUK TOKO</h5>
             <form method="GET" action="{{ route('admin.products') }}" class="d-flex gap-1">
                 <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm rounded-0" style="min-width: 210px;" placeholder="Cari SKU, nama, kategori...">
+                <select name="sort" class="form-select form-select-sm rounded-0" aria-label="Urutkan produk">
+                    <option value="newest" @selected($sort === 'newest')>Terbaru</option>
+                    <option value="name_asc" @selected($sort === 'name_asc')>Nama A-Z</option>
+                    <option value="name_desc" @selected($sort === 'name_desc')>Nama Z-A</option>
+                    <option value="price_asc" @selected($sort === 'price_asc')>Harga terendah</option>
+                    <option value="price_desc" @selected($sort === 'price_desc')>Harga tertinggi</option>
+                    <option value="stock_asc" @selected($sort === 'stock_asc')>Stok terendah</option>
+                    <option value="stock_desc" @selected($sort === 'stock_desc')>Stok tertinggi</option>
+                </select>
                 <button type="submit" class="btn btn-sm btn-dark rounded-0"><i class="bi bi-search"></i></button>
                 @if(request('search'))
                     <a href="{{ route('admin.products') }}" class="btn btn-sm btn-outline-secondary rounded-0" title="Reset Pencarian"><i class="bi bi-x-lg"></i></a>
@@ -68,14 +79,23 @@
                                 <button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-bs-toggle="modal" data-bs-target="#detailProduct{{ $p->id }}" title="Lihat Detail">
                                     <i class="bi bi-eye"></i>
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-warning rounded-0" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}" title="Edit Produk">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <form action="{{ route('admin.products.destroy', $p->id) }}" method="POST" onsubmit="return confirm('Hapus produk ini?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-0" title="Hapus Produk"><i class="bi bi-trash"></i></button>
-                                </form>
+                                @if(auth()->user()->isOwner())
+                                    <button type="button" class="btn btn-sm btn-outline-warning rounded-0" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}" title="Edit Produk">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <form action="{{ route('admin.products.destroy', $p->id) }}" method="POST" onsubmit="return confirm('Hapus produk ini?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-0" title="Hapus Produk"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                @else
+                                    <form action="{{ route('admin.products.stock', $p->id) }}" method="POST" class="d-flex gap-1">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="number" name="stock" value="{{ $p->stock }}" min="0" required aria-label="Stok {{ $p->name }}" class="form-control form-control-sm rounded-0" style="width: 85px;">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-0" title="Simpan stok"><i class="bi bi-check-lg"></i></button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -120,11 +140,14 @@
             </div>
             <div class="modal-footer">
                 <a href="{{ route('shop.product', $p->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-ht-outline rounded-0">LIHAT DI TOKO</a>
-                <button type="button" class="btn btn-ht-primary rounded-0" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}">EDIT PRODUK</button>
+                @if(auth()->user()->isOwner())
+                    <button type="button" class="btn btn-ht-primary rounded-0" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}">EDIT PRODUK</button>
+                @endif
             </div>
         </div>
     </div>
 </div>
+@if(auth()->user()->isOwner())
 <div class="modal fade" id="editProduct{{ $p->id }}" tabindex="-1" aria-labelledby="editProductTitle{{ $p->id }}" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content rounded-0">
@@ -163,6 +186,7 @@
         </div>
     </div>
 </div>
+@endif
 @endforeach
 <div class="d-flex justify-content-center mt-4">
     {{ $products->links('pagination::bootstrap-5') }}

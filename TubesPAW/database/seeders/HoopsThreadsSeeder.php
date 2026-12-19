@@ -13,8 +13,16 @@ class HoopsThreadsSeeder extends Seeder
 {
     public function run(): void
     {
+        User::updateOrCreate(['email' => 'owner@gmail.com'], [
+            'name' => 'Pemilik Hoops & Threads',
+            'password' => Hash::make('owner123'),
+            'role' => 'owner',
+            'whatsapp_number' => '081200001111',
+            'address' => 'Jl. Telekomunikasi No. 1, Kab. Bandung',
+        ]);
+
         User::updateOrCreate(['email' => 'admin@gmail.com'], [
-            'name' => 'Admin Hoops & Threads',
+            'name' => 'Staf Hoops & Threads',
             'password' => Hash::make('admin123'),
             'role' => 'admin',
             'whatsapp_number' => '081234567890',

@@ -26,10 +26,21 @@ class ShopController extends Controller
             $query->where('category', $request->category);
         }
 
-        $products = $query->latest()->paginate(9)->withQueryString();
+        $sortOptions = [
+            'newest' => ['created_at', 'desc'],
+            'name_asc' => ['name', 'asc'],
+            'price_asc' => ['price', 'asc'],
+            'price_desc' => ['price', 'desc'],
+        ];
+        $sort = $request->query('sort', 'newest');
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['newest'];
+        $products = $query->orderBy($sortColumn, $sortDirection)
+            ->orderBy('id', 'desc')
+            ->paginate(9)
+            ->withQueryString();
         $templates = CustomDesignTemplate::orderBy('id')->get();
 
-        return view('shop.catalog', compact('products', 'templates'));
+        return view('shop.catalog', compact('products', 'templates', 'sort'));
     }
 
     public function productDetail($id)

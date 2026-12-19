@@ -16,8 +16,8 @@ class AdminSalesReportExportTest extends TestCase
     public function test_sales_report_downloads_as_excel_compatible_csv(): void
     {
         $admin = User::create([
-            'name' => 'Admin',
-            'email' => 'admin@example.com',
+            'name' => 'Staf',
+            'email' => 'staff@example.com',
             'password' => 'password',
             'role' => 'admin',
         ]);

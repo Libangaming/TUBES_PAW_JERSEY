@@ -166,9 +166,15 @@
             <span class="ms-2 fw-bold small">ADMIN WORKSPACE</span>
         </div>
         <nav class="nav flex-column mt-3 flex-grow-1">
-            <a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+            @if(Auth::user()->isAdmin())
+                <a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+            @endif
             <a class="nav-link {{ request()->routeIs('admin.orders') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><i class="bi bi-bag-check me-2"></i> Kelola Pesanan</a>
             <a class="nav-link {{ request()->routeIs('admin.products') ? 'active' : '' }}" href="{{ route('admin.products') }}"><i class="bi bi-box-seam me-2"></i> Master Produk</a>
+            @if(Auth::user()->isOwner())
+                <a class="nav-link {{ request()->routeIs('admin.templates*') ? 'active' : '' }}" href="{{ route('admin.templates') }}"><i class="bi bi-palette me-2"></i> Template Custom</a>
+                <a class="nav-link {{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}"><i class="bi bi-people me-2"></i> Kelola Pengguna</a>
+            @endif
             <a class="nav-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan Penjualan</a>
             <hr class="border-light opacity-25 mx-3">
             <a class="nav-link" href="{{ route('home') }}"><i class="bi bi-shop me-2"></i> Lihat Toko</a>
@@ -206,7 +212,7 @@
                     <li><span class="dropdown-item-text small text-muted pt-0">{{ Auth::user()->email }}</span></li>
                     <li><hr class="dropdown-divider my-1"></li>
                     <li><a class="dropdown-item" href="{{ route('admin.profile') }}"><i class="bi bi-person-gear me-2"></i>Edit Profil Admin</a></li>
-                    <li><span class="dropdown-item-text small text-muted pb-1"><span class="badge bg-light text-dark border rounded-pill px-2">Administrator</span></span></li>
+                    <li><span class="dropdown-item-text small text-muted pb-1"><span class="badge bg-light text-dark border rounded-pill px-2">{{ Auth::user()->roleLabel() }}</span></span></li>
                 </ul>
             </div>
         </header>

@@ -35,10 +35,18 @@
         @endforeach
     </div>
 
-    <form method="GET" action="{{ route('admin.orders') }}" class="d-flex gap-1">
+    <form method="GET" action="{{ route('admin.orders') }}" class="d-flex flex-wrap gap-1">
         @if(request('stage'))<input type="hidden" name="stage" value="{{ request('stage') }}">@endif
         @if(request('type'))<input type="hidden" name="type" value="{{ request('type') }}">@endif
         <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm rounded-0" style="min-width: 220px;" placeholder="Cari kode, nama, tim, resi...">
+        <select name="sort" class="form-select form-select-sm" aria-label="Urutkan pesanan" style="min-width: 160px;">
+            <option value="newest" @selected($sort === 'newest')>Terbaru</option>
+            <option value="oldest" @selected($sort === 'oldest')>Terlama</option>
+            <option value="code_asc" @selected($sort === 'code_asc')>Kode A-Z</option>
+            <option value="code_desc" @selected($sort === 'code_desc')>Kode Z-A</option>
+            <option value="total_desc" @selected($sort === 'total_desc')>Total tertinggi</option>
+            <option value="total_asc" @selected($sort === 'total_asc')>Total terendah</option>
+        </select>
         <button type="submit" class="btn btn-sm btn-dark rounded-0"><i class="bi bi-search"></i></button>
         @if(request('search'))
             <a href="{{ route('admin.orders', request()->except(['search', 'page'])) }}" class="btn btn-sm btn-outline-secondary rounded-0" title="Reset Pencarian"><i class="bi bi-x-lg"></i></a>

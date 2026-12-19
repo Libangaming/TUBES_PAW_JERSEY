@@ -11,7 +11,7 @@ return new class extends Migration
         // Update tabel users bawaan Laravel (lengkap dengan profile_photo_path)
         Schema::table('users', function (Blueprint $table) {
             if (!Schema::hasColumn('users', 'role')) {
-                $table->enum('role', ['customer', 'admin'])->default('customer')->after('email');
+                $table->string('role')->default('customer')->after('email');
             }
             if (!Schema::hasColumn('users', 'whatsapp_number')) {
                 $table->string('whatsapp_number', 20)->nullable()->after('role');

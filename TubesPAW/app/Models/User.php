@@ -9,7 +9,7 @@ class User extends Authenticatable
 {
     use Notifiable;
 
-protected $fillable = [
+    protected $fillable = [
         'name',
         'email',
         'password',
@@ -32,8 +32,27 @@ protected $fillable = [
         ];
     }
 
-    public function isAdmin(): bool
+    public function isOwner(): bool
+    {
+        return $this->role === 'owner';
+    }
+
+    public function isStaff(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, ['admin', 'owner'], true);
+    }
+
+    public function roleLabel(): string
+    {
+        return match ($this->role) {
+            'owner' => 'Pemilik (Owner)',
+            'admin' => 'Staf Toko (Admin)',
+            default => 'Customer',
+        };
     }
 }

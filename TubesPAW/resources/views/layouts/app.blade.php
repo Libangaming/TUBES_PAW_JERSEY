@@ -274,7 +274,9 @@
                             <span class="badge bg-danger rounded-pill">{{ count(session('cart', [])) }}</span>
                         </a>
                         @if(Auth::user()->isAdmin())
-                            <a href="{{ route('admin.dashboard') }}" class="btn btn-sm btn-warning rounded-0 fw-bold">Admin</a>
+                            <a href="{{ Auth::user()->isOwner() ? route('admin.dashboard') : route('admin.orders') }}" class="btn btn-sm btn-warning rounded-0 fw-bold">
+                                {{ Auth::user()->isOwner() ? 'Pemilik' : 'Staf' }}
+                            </a>
                         @endif
                         <div class="dropdown">
                             <button class="btn btn-sm btn-ht-outline py-1 px-3 d-flex align-items-center gap-2 dropdown-toggle user-profile-trigger"

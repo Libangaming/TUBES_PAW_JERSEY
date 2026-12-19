@@ -44,11 +44,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-orders', [ShopController::class, 'myOrders'])->name('shop.my-orders');
 });
 
-// Admin Panel Routes
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+// Shared owner and staff workspace: orders and stock management.
+Route::middleware(['auth', 'role:owner,admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
+
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/sales-report', [AdminController::class, 'salesReport'])->name('reports');
 
     Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
     Route::get('/orders/{orderCode}/receipt', [AdminController::class, 'showOrderReceipt'])->name('orders.receipt');
@@ -60,9 +62,22 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::delete('/orders/{id}', [AdminController::class, 'destroyOrder'])->name('orders.destroy');
 
     Route::get('/products', [AdminController::class, 'products'])->name('products');
+    Route::put('/products/{id}/stock', [AdminController::class, 'updateProductStock'])->name('products.stock');
+});
+
+// Owner-only workspace: reports, master templates, and user administration.
+Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->group(function () {
     Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');
     Route::put('/products/{id}', [AdminController::class, 'updateProduct'])->name('products.update');
     Route::delete('/products/{id}', [AdminController::class, 'destroyProduct'])->name('products.destroy');
 
-    Route::get('/sales-report', [AdminController::class, 'salesReport'])->name('reports');
+    Route::get('/templates', [AdminController::class, 'templates'])->name('templates');
+    Route::post('/templates', [AdminController::class, 'storeTemplate'])->name('templates.store');
+    Route::put('/templates/{id}', [AdminController::class, 'updateTemplate'])->name('templates.update');
+    Route::delete('/templates/{id}', [AdminController::class, 'destroyTemplate'])->name('templates.destroy');
+
+    Route::get('/users', [AdminController::class, 'users'])->name('users');
+    Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+    Route::put('/users/{id}', [AdminController::class, 'updateUser'])->name('users.update');
+    Route::delete('/users/{id}', [AdminController::class, 'destroyUser'])->name('users.destroy');
 });

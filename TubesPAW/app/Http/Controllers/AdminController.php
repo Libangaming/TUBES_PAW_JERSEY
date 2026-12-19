@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\CustomDesignTemplate;
+use App\Models\OrderCustomDesign;
 use App\Models\OrderPayment;
 use App\Models\Product;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +20,7 @@ class AdminController extends Controller
 {
     public function dashboard()
     {
+        $isOwner = Auth::user()->isOwner();
         abort_unless(Auth::user()->isAdmin(), 403);
 
         $stats = [
@@ -24,13 +28,19 @@ class AdminController extends Controller
             'waiting_approval' => Order::whereIn('status', ['waiting_admin_approval', 'revision_requested'])->count(),
             'in_production' => Order::whereIn('status', ['in_production', 'waiting_final_payment', 'ready_to_ship'])->count(),
             'completed' => Order::where('status', 'completed')->count(),
-            'total_revenue' => OrderPayment::sum('paid_amount'),
         ];
+        if ($isOwner) {
+            $stats['total_revenue'] = OrderPayment::sum('paid_amount');
+        }
 
         $recentOrders = Order::with(['user', 'checkout', 'payment', 'progress', 'customDesign'])
             ->latest()
             ->take(5)
             ->get();
+
+        if (!$isOwner) {
+            return view('admin.dashboard', compact('stats', 'recentOrders'));
+        }
 
         $startMonth = Carbon::now()->subMonths(5)->startOfMonth();
         $ordersForCharts = Order::with('payment')->where('created_at', '>=', $startMonth)->get();
@@ -93,7 +103,19 @@ class AdminController extends Controller
             'progress',
             'customDesign.template',
             'items.product',
-        ])->latest();
+        ]);
+
+        $sortOptions = [
+            'newest' => ['created_at', 'desc'],
+            'oldest' => ['created_at', 'asc'],
+            'code_asc' => ['order_code', 'asc'],
+            'code_desc' => ['order_code', 'desc'],
+            'total_desc' => ['grand_total', 'desc'],
+            'total_asc' => ['grand_total', 'asc'],
+        ];
+        $sort = $request->query('sort', 'newest');
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['newest'];
+        $query->orderBy($sortColumn, $sortDirection)->orderBy('id', 'desc');
 
         $stageStatuses = [
             'all' => [],
@@ -152,7 +174,7 @@ class AdminController extends Controller
 
         $orders = $query->paginate(10)->withQueryString();
 
-        return view('admin.orders', compact('orders', 'activeStage'));
+        return view('admin.orders', compact('orders', 'activeStage', 'sort'));
     }
 
     public function approveOrder($id)
@@ -386,7 +408,18 @@ class AdminController extends Controller
     {
         abort_unless(Auth::user()->isAdmin(), 403);
 
-        $query = Product::query()->latest();
+        $sortOptions = [
+            'newest' => ['created_at', 'desc'],
+            'name_asc' => ['name', 'asc'],
+            'name_desc' => ['name', 'desc'],
+            'price_asc' => ['price', 'asc'],
+            'price_desc' => ['price', 'desc'],
+            'stock_asc' => ['stock', 'asc'],
+            'stock_desc' => ['stock', 'desc'],
+        ];
+        $sort = $request->query('sort', 'newest');
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['newest'];
+        $query = Product::query()->orderBy($sortColumn, $sortDirection)->orderBy('id', 'desc');
         if ($request->filled('search')) {
             $keyword = trim((string) $request->query('search'));
             $query->where(function ($q) use ($keyword) {
@@ -400,12 +433,12 @@ class AdminController extends Controller
 
         $products = $query->paginate(10)->withQueryString();
 
-        return view('admin.products', compact('products'));
+        return view('admin.products', compact('products', 'sort'));
     }
 
     public function storeProduct(Request $request)
     {
-        abort_unless(Auth::user()->isAdmin(), 403);
+        abort_unless(Auth::user()->isOwner(), 403);
 
         $validated = $request->validate([
             'sku' => 'required|string|max:30|unique:products,sku',
@@ -431,7 +464,7 @@ class AdminController extends Controller
 
     public function updateProduct(Request $request, $id)
     {
-        abort_unless(Auth::user()->isAdmin(), 403);
+        abort_unless(Auth::user()->isOwner(), 403);
 
         $product = Product::findOrFail($id);
         $validated = $request->validate([
@@ -461,7 +494,7 @@ class AdminController extends Controller
 
     public function destroyProduct($id)
     {
-        abort_unless(Auth::user()->isAdmin(), 403);
+        abort_unless(Auth::user()->isOwner(), 403);
 
         $product = Product::findOrFail($id);
         if ($product->image_path && Storage::disk('public')->exists($product->image_path)) {
@@ -470,6 +503,202 @@ class AdminController extends Controller
         $product->delete();
 
         return back()->with('success', 'Produk berhasil dihapus.');
+    }
+
+    public function updateProductStock(Request $request, $id)
+    {
+        abort_unless(Auth::user()->isAdmin(), 403);
+
+        $validated = $request->validate([
+            'stock' => 'required|integer|min:0',
+        ]);
+
+        Product::findOrFail($id)->update($validated);
+
+        return back()->with('success', 'Stok produk berhasil diperbarui.');
+    }
+
+    public function templates(Request $request)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $sortOptions = [
+            'newest' => ['created_at', 'desc'],
+            'name_asc' => ['name', 'asc'],
+            'name_desc' => ['name', 'desc'],
+            'price_asc' => ['base_price', 'asc'],
+            'price_desc' => ['base_price', 'desc'],
+        ];
+        $sort = $request->query('sort', 'newest');
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['newest'];
+        $query = CustomDesignTemplate::query()->orderBy($sortColumn, $sortDirection)->orderBy('id', 'desc');
+
+        if ($request->filled('search')) {
+            $keyword = trim((string) $request->query('search'));
+            $query->where(function ($builder) use ($keyword) {
+                $builder->where('code', 'like', "%{$keyword}%")
+                    ->orWhere('name', 'like', "%{$keyword}%")
+                    ->orWhere('sleeve_type', 'like', "%{$keyword}%")
+                    ->orWhere('fit_type', 'like', "%{$keyword}%");
+            });
+        }
+
+        $templates = $query->paginate(10)->withQueryString();
+
+        return view('admin.templates', compact('templates', 'sort'));
+    }
+
+    public function storeTemplate(Request $request)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $validated = $request->validate([
+            'code' => 'required|string|max:30|unique:custom_design_templates,code',
+            'name' => 'required|string|max:120',
+            'sleeve_type' => 'required|in:Short Sleeve,Long Sleeve,Sleeveless',
+            'fit_type' => 'required|in:Regular Fit,Loose Fit / Oversize',
+            'default_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'base_price' => 'required|numeric|min:10000',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        CustomDesignTemplate::create($validated);
+
+        return back()->with('success', 'Template custom jersey berhasil ditambahkan.');
+    }
+
+    public function updateTemplate(Request $request, $id)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $template = CustomDesignTemplate::findOrFail($id);
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:30', Rule::unique('custom_design_templates', 'code')->ignore($template->id)],
+            'name' => 'required|string|max:120',
+            'sleeve_type' => 'required|in:Short Sleeve,Long Sleeve,Sleeveless',
+            'fit_type' => 'required|in:Regular Fit,Loose Fit / Oversize',
+            'default_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'base_price' => 'required|numeric|min:10000',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $template->update($validated);
+
+        return back()->with('success', 'Template custom jersey berhasil diperbarui.');
+    }
+
+    public function destroyTemplate($id)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $template = CustomDesignTemplate::findOrFail($id);
+        if (OrderCustomDesign::where('custom_design_template_id', $template->id)->exists()) {
+            return back()->with('error', 'Template sudah digunakan pada pesanan dan tidak dapat dihapus.');
+        }
+
+        $template->delete();
+
+        return back()->with('success', 'Template custom jersey berhasil dihapus.');
+    }
+
+    public function users(Request $request)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $sortOptions = [
+            'newest' => ['created_at', 'desc'],
+            'oldest' => ['created_at', 'asc'],
+            'name_asc' => ['name', 'asc'],
+            'name_desc' => ['name', 'desc'],
+        ];
+        $sort = $request->query('sort', 'newest');
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['newest'];
+        $query = User::query()->orderBy($sortColumn, $sortDirection)->orderBy('id', 'desc');
+
+        if ($request->filled('search')) {
+            $keyword = trim((string) $request->query('search'));
+            $query->where(function ($builder) use ($keyword) {
+                $builder->where('name', 'like', "%{$keyword}%")
+                    ->orWhere('email', 'like', "%{$keyword}%")
+                    ->orWhere('whatsapp_number', 'like', "%{$keyword}%");
+            });
+        }
+
+        if (in_array($request->query('role'), ['owner', 'admin', 'customer'], true)) {
+            $query->where('role', $request->query('role'));
+        }
+
+        $users = $query->paginate(10)->withQueryString();
+
+        return view('admin.users', compact('users', 'sort'));
+    }
+
+    public function storeUser(Request $request)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+            'email' => 'required|email|max:150|unique:users,email',
+            'role' => 'required|in:admin,customer',
+            'whatsapp_number' => ['nullable', 'regex:/^[0-9]+$/', 'min:9', 'max:15'],
+            'address' => 'nullable|string|max:255',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        User::create($validated);
+
+        return back()->with('success', 'Pengguna berhasil ditambahkan.');
+    }
+
+    public function updateUser(Request $request, $id)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $user = User::findOrFail($id);
+        if ($user->isOwner()) {
+            return back()->with('error', 'Akun pemilik tidak dapat diubah dari menu ini.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => 'required|in:admin,customer',
+            'whatsapp_number' => ['nullable', 'regex:/^[0-9]+$/', 'min:9', 'max:15'],
+            'address' => 'nullable|string|max:255',
+            'password' => 'nullable|string|min:8|confirmed',
+        ]);
+
+        unset($validated['password_confirmation']);
+        if (empty($validated['password'])) {
+            unset($validated['password']);
+        }
+
+        $user->update($validated);
+
+        return back()->with('success', 'Data pengguna berhasil diperbarui.');
+    }
+
+    public function destroyUser($id)
+    {
+        abort_unless(Auth::user()->isOwner(), 403);
+
+        $user = User::findOrFail($id);
+        if ($user->isOwner()) {
+            return back()->with('error', 'Akun pemilik tidak dapat dihapus dari menu ini.');
+        }
+        if ((int) $user->id === (int) Auth::id()) {
+            return back()->with('error', 'Akun yang sedang digunakan tidak dapat dihapus.');
+        }
+        if (Order::where('user_id', $user->id)->exists()) {
+            return back()->with('error', 'Pengguna memiliki riwayat pesanan. Akun tidak dapat dihapus agar data transaksi tetap tersimpan.');
+        }
+
+        $user->delete();
+
+        return back()->with('success', 'Pengguna berhasil dihapus.');
     }
 
     public function salesReport(Request $request)

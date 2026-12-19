@@ -28,9 +28,15 @@ class AuthController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            return Auth::user()->isAdmin()
-                ? redirect()->route('admin.dashboard')->with('success', 'Selamat datang, Admin!')
-                : redirect()->intended(route('home'))->with('success', 'Login berhasil!');
+            if (Auth::user()->isOwner()) {
+                return redirect()->route('admin.dashboard')->with('success', 'Selamat datang, Pemilik!');
+            }
+
+            if (Auth::user()->isStaff()) {
+                return redirect()->route('admin.orders')->with('success', 'Selamat datang, Staf!');
+            }
+
+            return redirect()->intended(route('home'))->with('success', 'Login berhasil!');
         }
 
         $user = User::where('email', $credentials['email'])->first();
