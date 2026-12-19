@@ -14,16 +14,16 @@ nih langkah yg harus di lakukan
     DB_USERNAME=root
     DB_PASSWORD=
    
-5. php artisan key:generate
+6. php artisan key:generate
 
-6. php artisan migrate --seed
+7. php artisan migrate --seed
 
-7. php artisan storage:link
+8. php artisan storage:link
 
-8. npm install
+9. npm install
 
-9. npm run build
+10. npm run build
 
-10. php artisan serve
+11. php artisan serve
 
 
