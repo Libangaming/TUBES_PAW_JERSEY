@@ -11,7 +11,7 @@ class ReportController extends Controller
 {
     public function salesReport(Request $request)
     {
-        abort_unless(Auth::user()->isOwner(), 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $query = Order::with(['user', 'checkout', 'payment', 'progress'])
             ->whereHas('payment', fn ($q) => $q->where('payment_status', '!=', 'unpaid'))

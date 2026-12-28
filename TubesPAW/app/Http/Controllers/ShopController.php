@@ -379,7 +379,7 @@ class ShopController extends Controller
             'items.product',
         ])->where('order_code', $orderCode)->firstOrFail();
 
-        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+        if (!Auth::user()?->isAdmin() && $order->user_id !== Auth::id()) {
             abort(403);
         }
 
@@ -395,7 +395,7 @@ class ShopController extends Controller
                 ->where('order_code', $orderCode)
                 ->lockForUpdate()
                 ->firstOrFail();
-            if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+            if (!Auth::user()?->isAdmin() && $order->user_id !== Auth::id()) {
                 abort(403);
             }
 
@@ -474,7 +474,7 @@ class ShopController extends Controller
     public function requestRevision(Request $request, $orderCode)
     {
         $order = Order::with(['customDesign', 'progress'])->where('order_code', $orderCode)->firstOrFail();
-        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+        if (!Auth::user()?->isAdmin() && $order->user_id !== Auth::id()) {
             abort(403);
         }
 
@@ -507,7 +507,7 @@ class ShopController extends Controller
     public function confirmReceived($orderCode)
     {
         $order = Order::with('progress')->where('order_code', $orderCode)->firstOrFail();
-        if (!Auth::user()->isAdmin() && $order->user_id !== Auth::id()) {
+        if (!Auth::user()?->isAdmin() && $order->user_id !== Auth::id()) {
             abort(403);
         }
 

@@ -59,7 +59,7 @@ class AdminSalesReportExportTest extends TestCase
         $this->assertStringContainsString('Customer', $csv);
     }
 
-    public function test_staff_cannot_access_sales_report_or_exports(): void
+    public function test_staff_can_access_sales_report_and_exports_while_customer_is_forbidden(): void
     {
         $staff = User::create([
             'name' => 'Staf',
@@ -68,8 +68,21 @@ class AdminSalesReportExportTest extends TestCase
             'role' => 'admin',
         ]);
 
-        $this->actingAs($staff)->get(route('admin.reports'))->assertForbidden();
-        $this->actingAs($staff)->get(route('admin.reports', ['export' => 'excel']))->assertForbidden();
-        $this->actingAs($staff)->get(route('admin.reports', ['export' => 'pdf']))->assertForbidden();
+        $customer = User::create([
+            'name' => 'Customer',
+            'email' => 'customer@example.com',
+            'password' => 'password',
+            'role' => 'customer',
+        ]);
+
+        $this->actingAs($staff)->get(route('admin.reports'))->assertOk();
+        $this->actingAs($staff)->get(route('admin.reports', ['export' => 'excel']))
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->actingAs($staff)->get(route('admin.reports', ['export' => 'pdf']))->assertOk();
+
+        $this->actingAs($customer)->get(route('admin.reports'))->assertForbidden();
+        $this->actingAs($customer)->get(route('admin.reports', ['export' => 'excel']))->assertForbidden();
+        $this->actingAs($customer)->get(route('admin.reports', ['export' => 'pdf']))->assertForbidden();
     }
 }

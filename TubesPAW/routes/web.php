@@ -50,12 +50,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-orders', [ShopController::class, 'myOrders'])->name('shop.my-orders');
 });
 
-// Shared owner and staff workspace: orders and stock management.
+// Shared owner and staff workspace: orders, stock management, and sales reports.
 Route::middleware(['auth', 'role:owner,admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/profile', [AdminProfileController::class, 'edit'])->name('profile');
     Route::put('/profile', [AdminProfileController::class, 'update'])->name('profile.update');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/sales-report', [ReportController::class, 'salesReport'])->name('reports');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders');
     Route::get('/orders/{orderCode}/receipt', [OrderController::class, 'showReceipt'])->name('orders.receipt');
@@ -70,10 +71,8 @@ Route::middleware(['auth', 'role:owner,admin'])->prefix('admin')->name('admin.')
     Route::put('/products/{id}/stock', [ProductController::class, 'updateStock'])->name('products.stock');
 });
 
-// Owner-only workspace: reports, master products/templates, and user administration.
+// Owner-only workspace: master products/templates, and user administration.
 Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/sales-report', [ReportController::class, 'salesReport'])->name('reports');
-
     Route::post('/products', [ProductController::class, 'store'])->name('products.store');
     Route::put('/products/{id}', [ProductController::class, 'update'])->name('products.update');
     Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');

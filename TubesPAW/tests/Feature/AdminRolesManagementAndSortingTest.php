@@ -34,7 +34,7 @@ class AdminRolesManagementAndSortingTest extends TestCase
             ->assertSee('PESANAN SELESAI')
             ->assertDontSee('chartTotalBuyers')
             ->assertDontSee('TOTAL DANA MASUK');
-        $this->actingAs($staff)->get(route('admin.reports'))->assertForbidden();
+        $this->actingAs($staff)->get(route('admin.reports'))->assertOk();
         $this->actingAs($staff)->get(route('admin.templates'))->assertForbidden();
         $this->actingAs($staff)->get(route('admin.users'))->assertForbidden();
 

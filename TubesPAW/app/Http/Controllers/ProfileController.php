@@ -11,7 +11,7 @@ class ProfileController extends Controller
 {
     public function edit()
     {
-        if (Auth::user()->isAdmin()) {
+        if (Auth::user()?->isAdmin()) {
             return redirect()->route('admin.profile');
         }
 
