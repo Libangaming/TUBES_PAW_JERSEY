@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreTemplateRequest;
 use App\Http\Requests\Admin\UpdateTemplateRequest;
+use App\Models\AdminActivityLog;
 use App\Models\CustomDesignTemplate;
 use App\Models\OrderCustomDesign;
 use Illuminate\Http\Request;
@@ -44,7 +45,16 @@ class TemplateController extends Controller
 
     public function store(StoreTemplateRequest $request)
     {
-        CustomDesignTemplate::create($request->validated());
+        $template = CustomDesignTemplate::create($request->validated());
+
+        AdminActivityLog::record(
+            'template_created',
+            'templates',
+            "Menambahkan template custom {$template->name} ({$template->code}).",
+            CustomDesignTemplate::class,
+            $template->id,
+            $template->code
+        );
 
         return back()->with('success', 'Template custom jersey berhasil ditambahkan.');
     }
@@ -53,6 +63,15 @@ class TemplateController extends Controller
     {
         $template = CustomDesignTemplate::findOrFail($id);
         $template->update($request->validated());
+
+        AdminActivityLog::record(
+            'template_updated',
+            'templates',
+            "Memperbarui template custom {$template->name} ({$template->code}).",
+            CustomDesignTemplate::class,
+            $template->id,
+            $template->code
+        );
 
         return back()->with('success', 'Template custom jersey berhasil diperbarui.');
     }
@@ -66,7 +85,19 @@ class TemplateController extends Controller
             return back()->with('error', 'Template sudah digunakan pada pesanan dan tidak dapat dihapus.');
         }
 
+        $code = $template->code;
+        $name = $template->name;
+        $templateId = $template->id;
         $template->delete();
+
+        AdminActivityLog::record(
+            'template_deleted',
+            'templates',
+            "Menghapus template custom {$name} ({$code}).",
+            CustomDesignTemplate::class,
+            $templateId,
+            $code
+        );
 
         return back()->with('success', 'Template custom jersey berhasil dihapus.');
     }

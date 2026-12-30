@@ -244,7 +244,7 @@
 <body>
     <div class="top-bar py-2">
         <div class="container d-flex justify-content-between">
-            <span>FREE SHIPPING ABOVE RP 750K</span>
+            <span>FREE SHIPPING PULAU JAWA ABOVE RP 750K</span>
             <span class="d-none d-md-inline">WEAR YOUR GAME. LIVE YOUR PASSION.</span>
             <span>MADE FOR THE CULTURE</span>
         </div>
@@ -270,7 +270,7 @@
                     @auth
                         <a href="{{ route('shop.cart') }}" class="btn btn-sm btn-ht-outline py-1 px-2 position-relative">
                             <i class="bi bi-bag"></i>
-                            <span class="badge bg-danger rounded-pill">{{ count(session('cart', [])) }}</span>
+                            <span class="badge bg-danger rounded-pill">{{ collect(session('cart', []))->sum('quantity') }}</span>
                         </a>
                         @if(Auth::user()->isAdmin())
                             <a href="{{ Auth::user()->isOwner() ? route('admin.dashboard') : route('admin.orders') }}" class="btn btn-sm btn-warning rounded-0 fw-bold">
@@ -330,9 +330,9 @@
     <script>
         if (typeof Swal !== 'undefined') {
             const swalBS = Swal.mixin({ customClass: { confirmButton: "btn btn-success ms-2", cancelButton: "btn btn-danger" }, buttonsStyling: false });
-            @if(session('success')) swalBS.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
-            @if(session('error')) swalBS.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
-            @if($errors->any() && !request()->routeIs('login')) swalBS.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
+            @if(session('success')) swalBS.fire({ title: "Berhasil!", text: @json(session('success')), icon: "success" }); @endif
+            @if(session('error')) swalBS.fire({ title: "Perhatian!", text: @json(session('error')), icon: "error" }); @endif
+            @if($errors->any() && !request()->routeIs('login')) swalBS.fire({ title: "Cek Form!", html: @json('<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>'), icon: "error" }); @endif
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -354,7 +354,8 @@
 
             // 2. Button submit loading state
             document.querySelectorAll('form').forEach(form => {
-                form.addEventListener('submit', () => {
+                form.addEventListener('submit', (event) => {
+                    if (event.defaultPrevented) return;
                     const btn = form.querySelector('button[type="submit"]');
                     if (btn && !btn.classList.contains('no-loading')) {
                         btn.classList.add('is-loading');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminActivityLog;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\Request;
@@ -116,10 +117,19 @@ class OrderController extends Controller
             ]);
         });
 
+        AdminActivityLog::record(
+            'order_approved',
+            'orders',
+            "Menyetujui desain pesanan custom {$order->order_code}.",
+            Order::class,
+            $order->id,
+            $order->order_code
+        );
+
         return back()->with('success', 'Pengajuan desain disetujui. Silakan konfirmasi pembayaran melalui WhatsApp.');
     }
 
-    public function reject($id)
+    public function reject(Request $request, $id)
     {
         abort_unless(Auth::user()->isAdmin(), 403);
         $order = Order::with('progress')->findOrFail($id);
@@ -128,16 +138,40 @@ class OrderController extends Controller
             return back()->with('error', 'Pesanan ini tidak menunggu persetujuan desain.');
         }
 
-        DB::transaction(function () use ($order) {
-            $order->update(['status' => 'rejected']);
+        $validated = $request->validate([
+            'rejection_notes' => 'required|string|min:5|max:1000',
+        ], [
+            'rejection_notes.required' => 'Catatan penolakan wajib diisi saat menolak pesanan.',
+            'rejection_notes.min' => 'Catatan penolakan minimal 5 karakter agar jelas bagi customer.',
+            'rejection_notes.max' => 'Catatan penolakan maksimal 1000 karakter.',
+        ]);
+
+        $notes = trim($validated['rejection_notes']);
+
+        DB::transaction(function () use ($order, $notes) {
+            $order->update([
+                'status' => 'rejected',
+                'rejection_notes' => $notes,
+            ]);
             $order->progress?->update([
                 'stage_code' => 'ditolak',
                 'stage_label' => 'Pesanan Ditolak',
                 'stage_step' => 0,
+                'notes' => $notes,
             ]);
         });
 
-        return back()->with('success', 'Pesanan berhasil ditolak.');
+        AdminActivityLog::record(
+            'order_rejected',
+            'orders',
+            "Menolak pesanan {$order->order_code} dengan catatan: {$notes}",
+            Order::class,
+            $order->id,
+            $order->order_code,
+            ['rejection_notes' => $notes]
+        );
+
+        return back()->with('success', 'Pesanan berhasil ditolak beserta catatan penolakan.');
     }
 
     public function updateProgress(Request $request, $id)
@@ -203,6 +237,16 @@ class OrderController extends Controller
             $order->update(['status' => $newStatus]);
         });
 
+        AdminActivityLog::record(
+            'order_progress_updated',
+            'orders',
+            "Memperbarui progres pesanan {$order->order_code} ke tahap: {$stageMeta['label']}.",
+            Order::class,
+            $order->id,
+            $order->order_code,
+            ['stage_code' => $stageCode, 'status' => $newStatus]
+        );
+
         if ($newStatus === 'waiting_final_payment') {
             return back()->with('success', 'Progres berada di tahap Finalisasi desain & ukuran. Klik tombol Reminder Pelunasan WA sebelum masuk tahap Printing!');
         }
@@ -232,6 +276,11 @@ class OrderController extends Controller
             'tracking_number' => 'required|string|max:100',
         ]);
 
+        if ($order->checkout?->shipping_is_outer_island
+            && in_array($validated['courier_name'], Order::OUTER_ISLAND_BLOCKED_COURIERS, true)) {
+            return back()->with('error', 'Kurir instan / ambil di toko tidak tersedia untuk pengiriman luar pulau. Pilih ekspedisi antarpulau.');
+        }
+
         DB::transaction(function () use ($order, $validated) {
             $order->checkout?->update([
                 'courier_name' => strtoupper($validated['courier_name']),
@@ -247,6 +296,19 @@ class OrderController extends Controller
 
             $order->update(['status' => 'shipped']);
         });
+
+        AdminActivityLog::record(
+            'order_shipped',
+            'orders',
+            "Mengirim pesanan {$order->order_code} via " . strtoupper($validated['courier_name']) . ' (Resi: ' . strtoupper($validated['tracking_number']) . ').',
+            Order::class,
+            $order->id,
+            $order->order_code,
+            [
+                'courier_name' => strtoupper($validated['courier_name']),
+                'tracking_number' => strtoupper($validated['tracking_number']),
+            ]
+        );
 
         return back()->with('success', 'Data kurir & resi tersimpan, progres diubah menjadi 8. Pengiriman!');
     }
@@ -269,6 +331,15 @@ class OrderController extends Controller
             ]);
         });
 
+        AdminActivityLog::record(
+            'order_completed',
+            'orders',
+            "Menandai pesanan {$order->order_code} sebagai selesai.",
+            Order::class,
+            $order->id,
+            $order->order_code
+        );
+
         return back()->with('success', 'Pesanan berhasil ditandai selesai.');
     }
 
@@ -288,6 +359,9 @@ class OrderController extends Controller
             $order->customDesign?->player_list_path,
         ]);
 
+        $orderCode = $order->order_code;
+        $orderId = $order->id;
+
         DB::transaction(function () use ($order) {
             foreach ($order->items as $item) {
                 Product::whereKey($item->product_id)->increment('stock', $item->quantity);
@@ -299,6 +373,15 @@ class OrderController extends Controller
         foreach ($pathsToDelete as $path) {
             Storage::disk('public')->delete($path);
         }
+
+        AdminActivityLog::record(
+            'order_deleted',
+            'orders',
+            "Menghapus pesanan belum lunas {$orderCode}.",
+            Order::class,
+            $orderId,
+            $orderCode
+        );
 
         return back()->with('success', 'Pesanan berhasil dihapus.');
     }

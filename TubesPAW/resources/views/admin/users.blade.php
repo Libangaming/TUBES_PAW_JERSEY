@@ -45,6 +45,9 @@
                         <option value="name_desc" @selected($sort === 'name_desc')>Nama Z-A</option>
                     </select>
                     <button class="btn btn-sm btn-dark">Terapkan</button>
+                    @if(request('search') || request('role') || (request('sort') && request('sort') !== 'newest'))
+                        <a href="{{ route('admin.users') }}" class="btn btn-sm btn-outline-secondary" title="Reset"><i class="bi bi-x-lg"></i></a>
+                    @endif
                 </form>
             </div>
             <div class="table-responsive">

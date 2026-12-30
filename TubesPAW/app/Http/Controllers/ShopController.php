@@ -21,7 +21,7 @@ class ShopController extends Controller
 {
     public function catalog(Request $request)
     {
-        $query = Product::query();
+        $query = Product::active();
         if ($request->filled('category') && $request->category !== 'All') {
             $query->where('category', $request->category);
         }
@@ -63,16 +63,23 @@ class ShopController extends Controller
 
     public function cart(Request $request)
     {
-        $cart = session()->get('cart', []);
+        $cart = $this->hydrateCart(session()->get('cart', []));
+        $hasUnavailableItems = collect($cart)->contains(fn ($item) => !empty($item['unavailable_reason']));
         $cartItems = $this->paginateCart($cart, $request);
-        $total = collect($cart)->sum(fn ($item) => $item['price'] * $item['quantity']);
+        $total = collect($cart)->sum(fn ($item) => (float) $item['price'] * (int) $item['quantity']);
 
-        return view('shop.cart', compact('cartItems', 'total'));
+        return view('shop.cart', compact('cartItems', 'total', 'hasUnavailableItems'));
     }
 
     public function addToCart(Request $request, $id)
     {
         $product = Product::findOrFail($id);
+        if (!$product->is_active) {
+            return back()->with('error', 'Produk ini sedang dinonaktifkan dan tidak dapat dibeli.');
+        }
+        if ($product->stock <= 0) {
+            return back()->with('error', 'Maaf, stok produk ini sedang habis.');
+        }
         $validated = $request->validate([
             'size' => 'required|in:S,M,L,XL',
             'quantity' => 'required|integer|min:1',
@@ -91,6 +98,8 @@ class ShopController extends Controller
 
         if (isset($cart[$key])) {
             $cart[$key]['quantity'] += $qty;
+            $cart[$key]['price'] = $product->price;
+            $cart[$key]['name'] = $product->name;
         } else {
             $cart[$key] = [
                 'product_id' => $product->id,
@@ -104,6 +113,41 @@ class ShopController extends Controller
         session()->put('cart', $cart);
 
         return redirect()->route('shop.cart')->with('success', 'Produk ditambahkan ke keranjang!');
+    }
+
+    public function updateCart(Request $request, string $key)
+    {
+        $validated = $request->validate([
+            'quantity' => 'required|integer|min:1|max:500',
+        ], [
+            'quantity.min' => 'Jumlah produk minimal 1.',
+        ]);
+
+        $cart = session()->get('cart', []);
+        if (!isset($cart[$key])) {
+            return back()->with('error', 'Item tidak ditemukan di keranjang.');
+        }
+
+        $product = Product::find($cart[$key]['product_id'] ?? 0);
+        if (!$product || !$product->is_active) {
+            return back()->with('error', 'Produk ini sudah tidak tersedia atau dinonaktifkan. Silakan hapus dari keranjang.');
+        }
+
+        $newQty = (int) $validated['quantity'];
+        $otherSizesQty = collect($cart)
+            ->filter(fn ($item, $k) => $k !== $key && (int) ($item['product_id'] ?? 0) === (int) $product->id)
+            ->sum(fn ($item) => (int) ($item['quantity'] ?? 0));
+
+        if ($otherSizesQty + $newQty > $product->stock) {
+            return back()->with('error', "Jumlah melebihi stok tersedia ({$product->stock} pcs untuk seluruh ukuran).");
+        }
+
+        $cart[$key]['quantity'] = $newQty;
+        $cart[$key]['price'] = $product->price;
+        $cart[$key]['name'] = $product->name;
+        session()->put('cart', $cart);
+
+        return back()->with('success', 'Jumlah produk di keranjang diperbarui.');
     }
 
     public function removeFromCart($key)
@@ -177,13 +221,22 @@ class ShopController extends Controller
     {
         $type = $request->query('type', 'regular');
         $customDraft = session()->get('custom_draft');
-        $cart = session()->get('cart', []);
+        $rawCart = session()->get('cart', []);
 
-        if ($type === 'regular' && empty($cart)) {
+        if ($type === 'regular' && empty($rawCart)) {
             return redirect()->route('shop.catalog')->with('error', 'Keranjang belanjamu masih kosong.');
         }
         if ($type === 'custom' && empty($customDraft)) {
             return redirect()->route('shop.catalog', ['tab' => 'custom'])->with('error', 'Silakan isi form custom jersey terlebih dahulu.');
+        }
+
+        $cart = [];
+        if ($type === 'regular') {
+            $cart = $this->hydrateCart($rawCart);
+            $firstIssue = collect($cart)->first(fn ($item) => !empty($item['unavailable_reason']));
+            if ($firstIssue) {
+                return redirect()->route('shop.cart')->with('error', $firstIssue['unavailable_reason']);
+            }
         }
 
         $cartItems = $type === 'regular' ? $this->paginateCart($cart, $request) : collect();
@@ -198,11 +251,21 @@ class ShopController extends Controller
             'recipient_name' => 'required|string|max:100',
             'whatsapp_number' => ['required', 'regex:/^[0-9]+$/', 'min:9', 'max:15'],
             'shipping_address' => 'required|string|max:300',
+            'shipping_region' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(Order::SHIPPING_ZONES))],
             'payment_method' => 'required|in:qris,transfer',
             'payment_scheme' => 'required|in:full_payment,dp_50',
         ], [
             'whatsapp_number.regex' => 'Nomor WhatsApp hanya boleh diisi angka.',
+            'shipping_region.required' => 'Wilayah pengiriman wajib dipilih.',
+            'shipping_region.in' => 'Wilayah pengiriman tidak valid.',
         ]);
+
+        $zone = Order::SHIPPING_ZONES[$validated['shipping_region']];
+        if (!$zone['supported']) {
+            throw ValidationException::withMessages([
+                'shipping_region' => 'Maaf, pengiriman saat ini dibatasi hanya untuk wilayah Indonesia (tidak melayani luar negeri).',
+            ]);
+        }
 
         if ($validated['order_type'] === 'regular') {
             $cart = session()->get('cart', []);
@@ -216,7 +279,7 @@ class ShopController extends Controller
             }
         }
 
-        $orderCode = 'HTC-' . random_int(100000, 999999);
+        $orderCode = $this->generateUniqueOrderCode();
 
         $order = DB::transaction(function () use ($validated, $orderCode) {
             if ($validated['order_type'] === 'regular') {
@@ -237,9 +300,14 @@ class ShopController extends Controller
 
                     $productId = (int) $item['product_id'];
                     $product = $products[$productId] ?? Product::query()->lockForUpdate()->find($productId);
+                    if (!$product || !$product->is_active) {
+                        throw ValidationException::withMessages([
+                            'cart' => 'Salah satu produk di keranjang sedang dinonaktifkan. Silakan hapus dari keranjang.',
+                        ]);
+                    }
                     $quantity = (int) $item['quantity'];
                     $reservedQuantities[$productId] = ($reservedQuantities[$productId] ?? 0) + $quantity;
-                    if (!$product || $reservedQuantities[$productId] > $product->stock) {
+                    if ($reservedQuantities[$productId] > $product->stock) {
                         throw ValidationException::withMessages([
                             'cart' => 'Stok produk berubah. Silakan perbarui keranjang sebelum checkout.',
                         ]);
@@ -253,8 +321,15 @@ class ShopController extends Controller
                     ];
                 }
 
+                $totalQty = collect($items)->sum(fn ($item) => $item['quantity']);
                 $subtotal = collect($items)->sum(fn ($item) => $item['product']->price * $item['quantity']);
-                $shipping = $subtotal >= 750000 ? 0 : 25000;
+                $shippingCalc = Order::calculateShipping($validated['shipping_region'], (float) $subtotal, (int) $totalQty);
+                if ($totalQty > $shippingCalc['max_qty']) {
+                    throw ValidationException::withMessages([
+                        'shipping_region' => "Maksimal {$shippingCalc['max_qty']} pcs per transaksi untuk wilayah {$shippingCalc['label']}. Silakan kurangi jumlah atau hubungi admin untuk kargo khusus.",
+                    ]);
+                }
+                $shipping = $shippingCalc['total_shipping'];
                 $grandTotal = $subtotal + $shipping;
 
                 $order = Order::create([
@@ -272,6 +347,10 @@ class ShopController extends Controller
                     'recipient_name' => $validated['recipient_name'],
                     'whatsapp_number' => $validated['whatsapp_number'],
                     'shipping_address' => $validated['shipping_address'],
+                    'shipping_region' => $shippingCalc['region'],
+                    'shipping_is_outer_island' => $shippingCalc['is_outer_island'],
+                    'shipping_surcharge' => $shippingCalc['surcharge'],
+                    'shipping_estimate' => $shippingCalc['estimate'],
                 ]);
 
                 OrderPayment::create([
@@ -307,8 +386,15 @@ class ShopController extends Controller
             }
 
             $draft = session()->get('custom_draft');
+            $totalQty = (int) $draft['custom_qty'];
             $subtotal = $draft['subtotal'];
-            $shipping = $subtotal >= 750000 ? 0 : 25000;
+            $shippingCalc = Order::calculateShipping($validated['shipping_region'], (float) $subtotal, $totalQty);
+            if ($totalQty > $shippingCalc['max_qty']) {
+                throw ValidationException::withMessages([
+                    'shipping_region' => "Maksimal {$shippingCalc['max_qty']} pcs per transaksi untuk wilayah {$shippingCalc['label']}. Silakan kurangi jumlah atau hubungi admin untuk kargo khusus.",
+                ]);
+            }
+            $shipping = $shippingCalc['total_shipping'];
             $grandTotal = $subtotal + $shipping;
             $isDp = $validated['payment_scheme'] === 'dp_50';
 
@@ -327,6 +413,10 @@ class ShopController extends Controller
                 'recipient_name' => $validated['recipient_name'],
                 'whatsapp_number' => $validated['whatsapp_number'],
                 'shipping_address' => $validated['shipping_address'],
+                'shipping_region' => $shippingCalc['region'],
+                'shipping_is_outer_island' => $shippingCalc['is_outer_island'],
+                'shipping_surcharge' => $shippingCalc['surcharge'],
+                'shipping_estimate' => $shippingCalc['estimate'],
             ]);
 
             OrderPayment::create([
@@ -527,15 +617,99 @@ class ShopController extends Controller
         return back()->with('success', 'Pesanan selesai! Terima kasih telah berbelanja.');
     }
 
-    public function myOrders()
+    public function myOrders(Request $request)
     {
-        $orders = Order::with(['payment', 'progress', 'customDesign'])
-            ->where('user_id', Auth::id())
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
+        $stageStatuses = [
+            'all' => [],
+            'waiting' => ['waiting_admin_approval', 'revision_requested', 'waiting_payment'],
+            'process' => ['in_production', 'waiting_final_payment', 'ready_to_ship'],
+            'shipped' => ['shipped'],
+            'completed' => ['completed'],
+            'rejected' => ['rejected'],
+        ];
 
-        return view('shop.my_orders', compact('orders'));
+        $activeStage = array_key_exists((string) $request->query('stage'), $stageStatuses)
+            ? (string) $request->query('stage')
+            : 'all';
+
+        $query = Order::with(['payment', 'progress', 'customDesign'])
+            ->where('user_id', Auth::id())
+            ->latest();
+
+        if (!empty($stageStatuses[$activeStage])) {
+            $query->whereIn('status', $stageStatuses[$activeStage]);
+        }
+
+        if ($request->filled('search')) {
+            $keyword = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($keyword) {
+                $q->where('order_code', 'like', "%{$keyword}%")
+                    ->orWhereHas('customDesign', function ($cdq) use ($keyword) {
+                        $cdq->where('team_name', 'like', "%{$keyword}%");
+                    });
+            });
+        }
+
+        $orders = $query->paginate(10)->withQueryString();
+
+        return view('shop.my_orders', compact('orders', 'activeStage'));
+    }
+
+    private function hydrateCart(array $cart): array
+    {
+        if (empty($cart)) {
+            return [];
+        }
+
+        $productIds = collect($cart)
+            ->pluck('product_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
+        $qtyByProduct = collect($cart)->groupBy(fn ($item) => (int) ($item['product_id'] ?? 0))
+            ->map(fn ($group) => $group->sum(fn ($item) => (int) ($item['quantity'] ?? 0)));
+
+        $hydrated = [];
+        foreach ($cart as $key => $item) {
+            $productId = (int) ($item['product_id'] ?? 0);
+            $product = $products->get($productId);
+            $totalRequested = (int) ($qtyByProduct->get($productId) ?? 0);
+
+            $unavailableReason = null;
+            if (!$product) {
+                $unavailableReason = 'Produk sudah tidak tersedia di katalog. Hapus dari keranjang untuk melanjutkan.';
+            } elseif (!$product->is_active) {
+                $unavailableReason = "Produk {$product->name} sedang dinonaktifkan. Hapus dari keranjang untuk melanjutkan.";
+            } elseif ($product->stock <= 0) {
+                $unavailableReason = "Stok {$product->name} saat ini habis. Hapus dari keranjang untuk melanjutkan.";
+            } elseif ($totalRequested > $product->stock) {
+                $unavailableReason = "Jumlah {$product->name} di keranjang ({$totalRequested}) melebihi stok tersisa ({$product->stock}).";
+            }
+
+            $hydrated[$key] = array_merge($item, [
+                'name' => $product?->name ?? ($item['name'] ?? 'Produk'),
+                'price' => $product ? (float) $product->price : (float) ($item['price'] ?? 0),
+                'color_hex' => $product?->color_hex ?? ($item['color_hex'] ?? '#800020'),
+                'image_path' => $product?->image_path,
+                'stock' => $product?->stock ?? 0,
+                'is_active' => (bool) ($product?->is_active ?? false),
+                'unavailable_reason' => $unavailableReason,
+            ]);
+        }
+
+        return $hydrated;
+    }
+
+    private function generateUniqueOrderCode(): string
+    {
+        do {
+            $code = 'HTC-' . random_int(100000, 999999);
+        } while (Order::where('order_code', $code)->exists());
+
+        return $code;
     }
 
     private function paginateCart(array $cart, Request $request): LengthAwarePaginator

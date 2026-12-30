@@ -182,7 +182,18 @@
         </div>
         <div class="meta-row">
             <div class="meta-label">Alamat Pengiriman</div>
-            <div>{{ $checkout?->shipping_address ?? '-' }}</div>
+            <div>
+                {{ $checkout?->shipping_address ?? '-' }}
+                <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">
+                    Wilayah: <strong>{{ \App\Models\Order::SHIPPING_ZONES[$checkout?->shipping_region ?? 'jawa_lainnya']['label'] ?? 'Pulau Jawa' }}</strong>
+                    @if($checkout?->shipping_is_outer_island)
+                        • <strong style="color: #B45309;">LUAR PULAU</strong>
+                    @endif
+                    @if($checkout?->shipping_estimate)
+                        • Estimasi Kirim: {{ $checkout->shipping_estimate }}
+                    @endif
+                </div>
+            </div>
         </div>
         <div class="meta-row">
             <div class="meta-label">Metode Pembayaran</div>
@@ -248,6 +259,12 @@
                 <td>Ongkos Kirim</td>
                 <td class="text-right">Rp {{ number_format($order->shipping_cost, 0, ',', '.') }}</td>
             </tr>
+            @if((float) ($checkout?->shipping_surcharge ?? 0) > 0)
+            <tr>
+                <td style="font-size: 11px; color: #6B7280;">&nbsp;&nbsp;(Termasuk Tambahan Luar Pulau/Kargo)</td>
+                <td class="text-right" style="font-size: 11px; color: #6B7280;">Rp {{ number_format((float) $checkout->shipping_surcharge, 0, ',', '.') }}</td>
+            </tr>
+            @endif
             <tr>
                 <td>Total Tagihan</td>
                 <td class="text-right"><strong>Rp {{ number_format($order->grand_total, 0, ',', '.') }}</strong></td>

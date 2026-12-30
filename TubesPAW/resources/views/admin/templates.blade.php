@@ -71,6 +71,9 @@
                         <option value="price_desc" @selected($sort === 'price_desc')>Harga tertinggi</option>
                     </select>
                     <button class="btn btn-sm btn-dark">Terapkan</button>
+                    @if(request('search') || (request('sort') && request('sort') !== 'newest'))
+                        <a href="{{ route('admin.templates') }}" class="btn btn-sm btn-outline-secondary" title="Reset"><i class="bi bi-x-lg"></i></a>
+                    @endif
                 </form>
             </div>
             <div class="table-responsive">

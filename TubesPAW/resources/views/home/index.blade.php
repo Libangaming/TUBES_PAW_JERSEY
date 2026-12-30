@@ -53,6 +53,9 @@
             <div class="col-md-4 gs-stagger-item">
                 <div class="card bg-white border h-100 d-flex flex-column ht-card ht-product-card overflow-hidden">
                     <div class="card-img-top position-relative overflow-hidden ht-product-thumb" style="background-color: {{ $prod->color_hex }};">
+                        @if($prod->stock <= 0)
+                            <span class="badge bg-danger position-absolute top-0 end-0 m-3" style="z-index: 2;">STOK HABIS</span>
+                        @endif
                         @if($prod->badge)<span class="badge bg-warning text-dark position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $prod->badge }}</span>@endif
                         @if($prod->image_path)
                             <img src="{{ asset('storage/' . $prod->image_path) }}" alt="{{ $prod->name }}" class="w-100 h-100" style="object-fit: cover;">
@@ -76,6 +79,57 @@
                 </div>
             </div>
             @endforeach
+        </div>
+    </div>
+</section>
+
+<section class="py-5" style="background-color: var(--dark); border-top: 1px solid rgba(128,0,32,0.12);">
+    <div class="container">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-2 mb-4">
+            <div>
+                <div class="small fw-bold" style="color: var(--primary);">TRANSPARANSI WAKTU &amp; PENGIRIMAN</div>
+                <h2 class="display-6 fw-bold mb-0">ESTIMASI PENGERJAAN &amp; PENGIRIMAN</h2>
+            </div>
+            <a href="{{ route('shop.catalog', ['tab' => 'custom']) }}" class="btn btn-ht-outline py-2 px-3">MULAI CUSTOM JERSEY →</a>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="bg-white border p-4 h-100 ht-card">
+                    <span class="badge bg-dark mb-2">READY STOCK</span>
+                    <h4 class="font-display mb-3">{{ \App\Models\Order::ESTIMATION_SUMMARY['regular']['title'] }}</h4>
+                    <ul class="list-unstyled small mb-3">
+                        @foreach(\App\Models\Order::ESTIMATION_SUMMARY['regular']['items'] as $item)
+                            <li class="d-flex justify-content-between py-2 border-bottom">
+                                <span>{{ $item['label'] }}</span>
+                                <strong style="color: var(--primary);">{{ $item['duration'] }}</strong>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <div class="p-2 small" style="background: var(--dark);">
+                        <strong>Total Estimasi:</strong> {{ \App\Models\Order::ESTIMATION_SUMMARY['regular']['total'] }}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="bg-white border p-4 h-100 ht-card">
+                    <span class="badge bg-danger mb-2">MADE TO ORDER</span>
+                    <h4 class="font-display mb-3">{{ \App\Models\Order::ESTIMATION_SUMMARY['custom']['title'] }}</h4>
+                    <div class="row g-2 small mb-3">
+                        @foreach(\App\Models\Order::ESTIMATION_SUMMARY['custom']['items'] as $item)
+                            <div class="col-sm-6">
+                                <div class="border p-2 d-flex justify-content-between align-items-center">
+                                    <span>{{ $item['label'] }}</span>
+                                    <strong style="color: var(--primary);">{{ $item['duration'] }}</strong>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="p-2 small mb-1" style="background: var(--dark);">
+                        <strong>Total Estimasi Produksi:</strong> {{ \App\Models\Order::ESTIMATION_SUMMARY['custom']['total'] }}
+                    </div>
+                    <small class="text-muted-ht d-block">{{ \App\Models\Order::ESTIMATION_SUMMARY['custom']['note'] }}</small>
+                </div>
+            </div>
         </div>
     </div>
 </section>

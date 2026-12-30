@@ -506,6 +506,7 @@ class OrderCheckoutWorkflowTest extends TestCase
             'recipient_name' => 'Customer Name',
             'whatsapp_number' => '08123456789',
             'shipping_address' => 'Test Street, Bandung',
+            'shipping_region' => 'jawa_lainnya',
             'payment_method' => 'qris',
             'payment_scheme' => 'full_payment',
         ];

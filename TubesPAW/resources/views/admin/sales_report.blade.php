@@ -3,11 +3,14 @@
 @section('page-title', 'Laporan Penjualan & Keuangan')
 @section('content')
 <div class="bg-white border p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <form method="GET" class="d-flex gap-2 align-items-center">
+    <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
         <input type="date" name="start_date" value="{{ request('start_date') }}" class="form-control form-control-sm rounded-0">
         <span>s/d</span>
         <input type="date" name="end_date" value="{{ request('end_date') }}" class="form-control form-control-sm rounded-0">
         <button class="btn btn-sm btn-dark rounded-0">Filter</button>
+        @if(request('start_date') || request('end_date'))
+            <a href="{{ route('admin.reports') }}" class="btn btn-sm btn-outline-secondary rounded-0">Reset</a>
+        @endif
     </form>
     <div class="d-flex gap-2">
         <a href="{{ route('admin.reports', array_merge(request()->query(), ['export' => 'excel'])) }}" class="btn btn-sm btn-success rounded-0">

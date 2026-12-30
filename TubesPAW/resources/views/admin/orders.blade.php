@@ -101,12 +101,15 @@
                 $waQc = urlencode($o->buildWhatsappMessage('qc'));
                 $waPacking = urlencode($o->buildWhatsappMessage('finishing_packing'));
                 $waShipping = urlencode($o->buildWhatsappMessage('shipping'));
+                $waRejected = urlencode($o->buildWhatsappMessage('rejected'));
+                $rejectionNote = $o->rejection_notes ?? $progress?->notes;
+                $shippingZoneLabel = \App\Models\Order::SHIPPING_ZONES[$checkout?->shipping_region ?? 'jawa_lainnya']['label'] ?? 'Pulau Jawa';
             @endphp
             <tr class="gs-admin-row">
                 <td>
                     <strong>{{ $o->order_code }}</strong><br>
                     <small>{{ $checkout?->recipient_name ?? '-' }} ({{ $checkout?->whatsapp_number ?? '-' }})</small><br>
-                    <span class="badge bg-secondary rounded-0 mt-1">{{ strtoupper(str_replace('_', ' ', $o->status)) }}</span>
+                    <span class="badge {{ $o->statusBadgeClass() }} rounded-0 mt-1">{{ $o->statusLabel() }}</span>
                 </td>
                 <td class="col-desc">
                     <span class="badge bg-dark rounded-0">{{ strtoupper($o->order_type) }}</span>
@@ -129,8 +132,8 @@
                 </td>
                 <td>
                     <strong>{{ strtoupper($payment?->payment_method ?? '-') }}</strong><br>
-                    <span class="badge {{ $isPaidInFull ? 'bg-success' : 'bg-warning text-dark' }} rounded-0">
-                        {{ strtoupper(str_replace('_', ' ', $paymentStatus)) }}
+                    <span class="badge {{ $o->paymentStatusBadgeClass() }} rounded-0">
+                        {{ $o->paymentStatusLabel() }}
                     </span>
                     <div class="small text-muted mt-1">
                         Total: Rp {{ number_format($o->grand_total, 0, ',', '.') }}
@@ -155,7 +158,10 @@
                     @elseif($needsApproval)
                         <span class="small text-muted">Menunggu persetujuan desain</span>
                     @elseif($o->status === 'rejected')
-                        <span class="small text-danger">Ditolak</span>
+                        <span class="small fw-bold text-danger d-block">Ditolak</span>
+                        @if($rejectionNote)
+                            <small class="text-danger order-description d-block">{{ \Illuminate\Support\Str::limit($rejectionNote, 90) }}</small>
+                        @endif
                     @else
                         <span class="small fw-semibold">{{ $currentStageLabel }}</span>
                     @endif
@@ -171,10 +177,13 @@
                                 @csrf
                                 <button type="submit" class="btn btn-sm btn-success rounded-0 w-100">Setujui</button>
                             </form>
-                            <form action="{{ route('admin.orders.reject', $o->id) }}" method="POST" onsubmit="return confirm('Tolak pesanan ini?');">
-                                @csrf
-                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-0 w-100">Tolak</button>
-                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-0 w-100" data-bs-toggle="modal" data-bs-target="#rejectModal{{ $o->id }}">
+                                Tolak
+                            </button>
+                        @elseif($o->status === 'rejected')
+                            <a href="https://wa.me/{{ $o->formatted_whatsapp }}?text={{ $waRejected }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger rounded-0">
+                                <i class="bi bi-whatsapp me-1"></i> Kirim Info Penolakan WA
+                            </a>
                         @elseif($o->status === 'waiting_payment' && $o->order_type === 'custom')
                             <a href="https://wa.me/{{ $o->formatted_whatsapp }}?text={{ $waApprove }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success rounded-0">
                                 <i class="bi bi-whatsapp me-1"></i> Konfirmasi Approval WA
@@ -256,6 +265,20 @@
                         <div>{{ $checkout?->recipient_name ?? '-' }}</div>
                         <div>{{ $checkout?->whatsapp_number ?? '-' }}</div>
                         <div>{{ $checkout?->shipping_address ?? '-' }}</div>
+                        @php
+                            $modalZoneLabel = \App\Models\Order::SHIPPING_ZONES[$checkout?->shipping_region ?? 'jawa_lainnya']['label'] ?? 'Pulau Jawa';
+                        @endphp
+                        <div class="mt-2 small">
+                            <span class="badge {{ $checkout?->shipping_is_outer_island ? 'bg-warning text-dark' : 'bg-light text-dark border' }}">
+                                {{ $modalZoneLabel }}
+                            </span>
+                            @if($checkout?->shipping_estimate)
+                                <div class="text-muted mt-1">Estimasi Kirim: <strong>{{ $checkout->shipping_estimate }}</strong></div>
+                            @endif
+                            @if((float) ($checkout?->shipping_surcharge ?? 0) > 0)
+                                <div class="text-danger">Tambahan Luar Pulau/Kargo: <strong>Rp {{ number_format((float) $checkout->shipping_surcharge, 0, ',', '.') }}</strong></div>
+                            @endif
+                        </div>
                         @if($checkout?->courier_name)
                             <div class="mt-2 small text-primary fw-bold">Kurir: {{ $checkout->courier_name }} • Resi: {{ $checkout->tracking_number }}</div>
                         @endif
@@ -265,10 +288,19 @@
                         <div>Status Bayar: {{ strtoupper(str_replace('_', ' ', $payment?->payment_status ?? 'unpaid')) }}</div>
                         <div>Metode: {{ strtoupper($payment?->payment_method ?? '-') }}</div>
                         <div>Tahap: <strong>{{ $progress?->stage_label ?? '-' }}</strong></div>
+                        <div>Ongkir Total: Rp {{ number_format($o->shipping_cost, 0, ',', '.') }}</div>
                         <div>Total: Rp {{ number_format($o->grand_total, 0, ',', '.') }}</div>
                         <div>Dibayar: Rp {{ number_format($payment?->paid_amount ?? 0, 0, ',', '.') }}</div>
                         <div>Sisa: Rp {{ number_format($payment?->remaining_amount ?? 0, 0, ',', '.') }}</div>
                     </div>
+                    @if($o->status === 'rejected')
+                        <div class="col-12">
+                            <div class="alert alert-danger mb-0 small">
+                                <strong><i class="bi bi-x-octagon me-1"></i>Catatan Penolakan Admin:</strong>
+                                <div class="mt-1 order-description">{{ $o->rejection_notes ?? $progress?->notes ?? '-' }}</div>
+                            </div>
+                        </div>
+                    @endif
                     <div class="col-12">
                         <h6 class="fw-bold">Detail Produk</h6>
                         @if($o->order_type === 'custom' && $customDesign)
@@ -317,6 +349,33 @@
     </div>
 </div>
 
+<!-- Modal Penolakan Pesanan (Wajib Catatan) -->
+<div class="modal fade" id="rejectModal{{ $o->id }}" tabindex="-1" aria-labelledby="rejectModalTitle{{ $o->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-0">
+            <form action="{{ route('admin.orders.reject', $o->id) }}" method="POST">
+                @csrf
+                <div class="modal-header bg-danger-subtle">
+                    <h5 class="modal-title font-display text-danger" id="rejectModalTitle{{ $o->id }}">TOLAK PESANAN • {{ $o->order_code }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body text-start">
+                    <p class="small text-muted mb-3">
+                        Tuliskan alasan penolakan yang jelas agar customer (<strong>{{ $checkout?->recipient_name ?? '-' }}</strong>) memahami bagian yang perlu diperbaiki.
+                    </p>
+                    <label for="rejectionNotes{{ $o->id }}" class="small fw-bold mb-1">CATATAN PENOLAKAN *</label>
+                    <textarea name="rejection_notes" id="rejectionNotes{{ $o->id }}" rows="4" minlength="5" maxlength="1000" class="form-control" placeholder="Contoh: Resolusi logo tim terlalu kecil, atau format file daftar pemain belum sesuai template." required></textarea>
+                    <small class="text-muted">Minimal 5 karakter, maksimal 1000 karakter. Catatan ini akan terlihat oleh customer di halaman Invoice.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Konfirmasi Tolak Pesanan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Popup Input Data Pengiriman saat Progress = Pengiriman -->
 <div class="modal fade" id="shippingModal{{ $o->id }}" tabindex="-1" aria-labelledby="shippingModalTitle{{ $o->id }}" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -333,13 +392,23 @@
                         <div class="fw-bold">{{ $checkout?->recipient_name ?? '-' }}</div>
                         <div class="small"><i class="bi bi-whatsapp me-1"></i>{{ $checkout?->whatsapp_number ?? '-' }}</div>
                         <div class="small text-muted mt-1"><i class="bi bi-geo-alt me-1"></i>{{ $checkout?->shipping_address ?? '-' }}</div>
+                        @if($checkout?->shipping_is_outer_island)
+                            <div class="alert alert-warning small py-1 px-2 mt-2 mb-0">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Pengiriman <strong>Luar Pulau</strong> ({{ $checkout->shipping_estimate ?? '-' }}). Kurir instan / ambil di toko dinonaktifkan.
+                            </div>
+                        @endif
                     </div>
                     <div class="mb-3">
                         <label class="small fw-bold mb-1">PILIH KURIR PENGIRIMAN *</label>
                         <select name="courier_name" class="form-select rounded-0" required>
                             <option value="">-- Pilih Kurir --</option>
                             @foreach(\App\Models\Order::COURIERS as $courier)
-                                <option value="{{ $courier }}" @selected(($checkout?->courier_name ?? '') === strtoupper($courier))>{{ $courier }}</option>
+                                @php
+                                    $isBlocked = $checkout?->shipping_is_outer_island && in_array($courier, \App\Models\Order::OUTER_ISLAND_BLOCKED_COURIERS, true);
+                                @endphp
+                                <option value="{{ $courier }}" @selected(($checkout?->courier_name ?? '') === strtoupper($courier)) @disabled($isBlocked)>
+                                    {{ $courier }}{{ $isBlocked ? ' (Tidak tersedia luar pulau)' : '' }}
+                                </option>
                             @endforeach
                         </select>
                     </div>

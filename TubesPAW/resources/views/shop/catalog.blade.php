@@ -102,6 +102,9 @@
                             <div class="ht-skeleton ht-skeleton-line medium"></div>
                         </div>
                         <div class="card-img-top position-relative overflow-hidden ht-product-thumb-lg" style="background: {{ $product->color_hex }};">
+                            @if($product->stock <= 0)
+                                <span class="badge bg-danger position-absolute top-0 end-0 m-3" style="z-index: 2;">STOK HABIS</span>
+                            @endif
                             @if($product->badge)<span class="badge bg-warning text-dark position-absolute top-0 start-0 m-3" style="z-index: 2;">{{ $product->badge }}</span>@endif
                             @if($product->image_path)
                                 <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="w-100 h-100" style="object-fit: cover;">
@@ -151,17 +154,17 @@
                             <div class="col-md-6">
                                 <label class="small fw-bold">CABANG OLAHRAGA</label>
                                 <select name="sport" class="form-select form-select-ht">
-                                    <option value="Basketball">Basketball</option>
-                                    <option value="Football">Football / Futsal</option>
-                                    <option value="Other">Lainnya</option>
+                                    <option value="Basketball" @selected(old('sport', 'Basketball') === 'Basketball')>Basketball</option>
+                                    <option value="Football" @selected(old('sport') === 'Football')>Football / Futsal</option>
+                                    <option value="Other" @selected(old('sport') === 'Other')>Lainnya</option>
                                 </select>
                             </div>
                             <div class="col-md-6">
                                 <label class="small fw-bold">TIPE JERSEY</label>
                                 <select name="jersey_type" class="form-select form-select-ht">
-                                    <option value="Pro Game Jersey">Pro Game Jersey</option>
-                                    <option value="Replica Jersey">Replica Jersey</option>
-                                    <option value="Training Jersey">Training Jersey</option>
+                                    <option value="Pro Game Jersey" @selected(old('jersey_type', 'Pro Game Jersey') === 'Pro Game Jersey')>Pro Game Jersey</option>
+                                    <option value="Replica Jersey" @selected(old('jersey_type') === 'Replica Jersey')>Replica Jersey</option>
+                                    <option value="Training Jersey" @selected(old('jersey_type') === 'Training Jersey')>Training Jersey</option>
                                 </select>
                             </div>
                         </div>
@@ -194,7 +197,7 @@
                                                data-sleeve="{{ $tpl->sleeve_type }}"
                                                data-fit="{{ $tpl->fit_type }}"
                                                class="tpl-radio"
-                                               {{ $loop->first ? 'checked' : '' }}>
+                                               @checked(old('custom_design_template_id') ? (string) old('custom_design_template_id') === (string) $tpl->id : $loop->first)>
                                         <span class="d-inline-block border" style="width: 18px; height: 18px; background: {{ $tpl->default_color }};"></span>
                                     </div>
                                     <div class="fw-bold small">{{ $tpl->name }}</div>
@@ -271,6 +274,28 @@
                                 <h3 class="font-display mb-0" id="cTotal">Rp {{ number_format($templates->first()?->base_price ?? 425000, 0, ',', '.') }}</h3>
                             </div>
                         </div>
+
+                        <div class="bg-white border p-4 mt-3">
+                            <h6 class="font-display mb-2" style="color: var(--maroon);">
+                                <i class="bi bi-clock-history me-1"></i> ESTIMASI WAKTU PENGERJAAN
+                            </h6>
+                            <div class="small text-muted-ht mb-2">
+                                Estimasi pengerjaan dihitung dalam hari kerja sejak pembayaran awal dikonfirmasi:
+                            </div>
+                            <ul class="list-unstyled small mb-3">
+                                @foreach(\App\Models\Order::ESTIMATION_SUMMARY['custom']['items'] as $est)
+                                    <li class="d-flex justify-content-between py-1 border-bottom">
+                                        <span>{{ $est['label'] }}</span>
+                                        <strong style="color: var(--primary);">{{ $est['duration'] }}</strong>
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <div class="p-2 border small" style="background: #FFF5EE;">
+                                <div class="text-muted-ht">Estimasi Total Produksi (<span id="estQtyLabel">1</span> pcs):</div>
+                                <strong class="fs-6" style="color: var(--maroon);" id="estDurationLabel">10-14 Hari Kerja</strong>
+                                <div class="text-muted-ht mt-1">Belum termasuk estimasi pengiriman: Pulau Jawa 1-3 hari, Luar Pulau 3-10 hari kerja.</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </form>
@@ -340,6 +365,19 @@
 
         const qty = Math.max(1, parseInt(quantityInput.value, 10) || 1);
         document.getElementById('cTotal').textContent = 'Rp ' + (unitPrice * qty).toLocaleString('id-ID');
+
+        const estQtyEl = document.getElementById('estQtyLabel');
+        const estDurationEl = document.getElementById('estDurationLabel');
+        if (estQtyEl && estDurationEl) {
+            estQtyEl.textContent = qty;
+            if (qty > 100) {
+                estDurationEl.textContent = '15-21 Hari Kerja';
+            } else if (qty > 30) {
+                estDurationEl.textContent = '12-17 Hari Kerja';
+            } else {
+                estDurationEl.textContent = '10-14 Hari Kerja';
+            }
+        }
     };
 
     ['cTeam', 'cQty'].forEach(id => document.getElementById(id)?.addEventListener('input', updatePreview));

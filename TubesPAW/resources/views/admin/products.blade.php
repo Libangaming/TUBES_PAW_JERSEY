@@ -78,6 +78,11 @@
                         <option value="{{ $category }}" @selected(request('category') === $category)>{{ $category }}</option>
                     @endforeach
                 </select>
+                <select name="status" class="form-select form-select-sm rounded-0" aria-label="Filter status produk" style="width: auto;">
+                    <option value="">Semua Status</option>
+                    <option value="active" @selected(request('status') === 'active')>Aktif</option>
+                    <option value="disabled" @selected(request('status') === 'disabled')>Nonaktif</option>
+                </select>
                 <select name="sort" class="form-select form-select-sm rounded-0" aria-label="Urutkan produk" style="width: auto;">
                     <option value="newest" @selected($sort === 'newest')>Terbaru</option>
                     <option value="name_asc" @selected($sort === 'name_asc')>Nama A-Z</option>
@@ -88,7 +93,7 @@
                     <option value="stock_desc" @selected($sort === 'stock_desc')>Stok tertinggi</option>
                 </select>
                 <button type="submit" class="btn btn-sm btn-dark rounded-0"><i class="bi bi-search"></i></button>
-                @if(request('search') || request('category'))
+                @if(request('search') || request('category') || request('status'))
                     <a href="{{ route('admin.products') }}" class="btn btn-sm btn-outline-secondary rounded-0" title="Reset Pencarian & Filter"><i class="bi bi-x-lg"></i></a>
                 @endif
             </form>
@@ -101,10 +106,10 @@
                 <div class="ht-skeleton ht-skeleton-line"></div>
             </div>
             <table class="table align-middle mb-0">
-                <thead class="table-light small"><tr><th>FOTO</th><th>SKU</th><th>NAMA</th><th>KATEGORI</th><th>HARGA</th><th>STOK</th><th>AKSI</th></tr></thead>
+                <thead class="table-light small"><tr><th>FOTO</th><th>SKU</th><th>NAMA</th><th>KATEGORI</th><th>HARGA</th><th>STOK</th><th>STATUS</th><th>AKSI</th></tr></thead>
                 <tbody>
                     @forelse($products as $p)
-                    <tr class="gs-admin-row">
+                    <tr class="gs-admin-row {{ !$p->is_active ? 'table-secondary opacity-75' : '' }}">
                         <td>
                             @if($p->image_path)
                                 <img src="{{ asset('storage/' . $p->image_path) }}" alt="{{ $p->name }}" class="border" style="width: 44px; height: 44px; object-fit: cover;">
@@ -113,10 +118,22 @@
                             @endif
                         </td>
                         <td>{{ $p->sku }}</td>
-                        <td class="fw-bold">{{ $p->name }}</td>
+                        <td class="fw-bold">
+                            {{ $p->name }}
+                            @if(($p->order_items_count ?? 0) > 0)
+                                <div class="small fw-normal text-muted">{{ $p->order_items_count }} riwayat item order</div>
+                            @endif
+                        </td>
                         <td>{{ $p->category }}</td>
                         <td>Rp {{ number_format($p->price,0,',','.') }}</td>
                         <td>{{ $p->stock }}</td>
+                        <td>
+                            @if($p->is_active)
+                                <span class="badge bg-success">AKTIF</span>
+                            @else
+                                <span class="badge bg-secondary">NONAKTIF</span>
+                            @endif
+                        </td>
                         <td>
                             <div class="d-flex gap-1">
                                 <button type="button" class="btn btn-sm btn-outline-primary rounded-0" data-bs-toggle="modal" data-bs-target="#detailProduct{{ $p->id }}" title="Lihat Detail">
@@ -126,11 +143,21 @@
                                     <button type="button" class="btn btn-sm btn-outline-warning rounded-0" data-bs-toggle="modal" data-bs-target="#editProduct{{ $p->id }}" title="Edit Produk">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <form action="{{ route('admin.products.destroy', $p->id) }}" method="POST" onsubmit="return confirm('Hapus produk ini?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-0" title="Hapus Produk"><i class="bi bi-trash"></i></button>
-                                    </form>
+                                    @if(($p->order_items_count ?? 0) > 0)
+                                        <form action="{{ route('admin.products.toggle-status', $p->id) }}" method="POST" onsubmit="return confirm('{{ $p->is_active ? 'Nonaktifkan produk ini? Produk tidak akan tampil di toko namun riwayat pesanan tetap aman.' : 'Aktifkan kembali produk ini agar tampil di toko?' }}');">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="btn btn-sm {{ $p->is_active ? 'btn-outline-secondary' : 'btn-outline-success' }} rounded-0 text-nowrap" title="{{ $p->is_active ? 'Disable Produk (memiliki riwayat pesanan)' : 'Aktifkan Kembali Produk' }}">
+                                                <i class="bi {{ $p->is_active ? 'bi-slash-circle' : 'bi-check-circle' }} me-1"></i>{{ $p->is_active ? 'Disable' : 'Aktifkan' }}
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('admin.products.destroy', $p->id) }}" method="POST" onsubmit="return confirm('Hapus produk ini?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-0" title="Hapus Produk"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    @endif
                                 @else
                                     <form action="{{ route('admin.products.stock', $p->id) }}" method="POST" class="d-flex gap-1">
                                         @csrf
@@ -143,7 +170,7 @@
                         </td>
                     </tr>
                     @empty
-                    <tr><td colspan="7" class="text-center py-4 text-muted">Produk tidak ditemukan.</td></tr>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">Produk tidak ditemukan.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
+use App\Models\AdminActivityLog;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -46,7 +47,16 @@ class UserController extends Controller
 
     public function store(StoreUserRequest $request)
     {
-        User::create($request->validated());
+        $user = User::create($request->validated());
+
+        AdminActivityLog::record(
+            'user_created',
+            'users',
+            "Menambahkan pengguna {$user->name} ({$user->email}) dengan role {$user->role}.",
+            User::class,
+            $user->id,
+            $user->email
+        );
 
         return back()->with('success', 'Pengguna berhasil ditambahkan.');
     }
@@ -66,6 +76,15 @@ class UserController extends Controller
 
         $user->update($validated);
 
+        AdminActivityLog::record(
+            'user_updated',
+            'users',
+            "Memperbarui data pengguna {$user->name} ({$user->email}, role: {$user->role}).",
+            User::class,
+            $user->id,
+            $user->email
+        );
+
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
@@ -84,7 +103,19 @@ class UserController extends Controller
             return back()->with('error', 'Pengguna memiliki riwayat pesanan. Akun tidak dapat dihapus agar data transaksi tetap tersimpan.');
         }
 
+        $userName = $user->name;
+        $userEmail = $user->email;
+        $userId = $user->id;
         $user->delete();
+
+        AdminActivityLog::record(
+            'user_deleted',
+            'users',
+            "Menghapus pengguna {$userName} ({$userEmail}).",
+            User::class,
+            $userId,
+            $userEmail
+        );
 
         return back()->with('success', 'Pengguna berhasil dihapus.');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminActivityLog;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -28,6 +29,17 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
+
+            if (Auth::user()->isAdmin()) {
+                AdminActivityLog::record(
+                    'login',
+                    'auth',
+                    'Login ke workspace admin (' . Auth::user()->roleLabel() . ').',
+                    User::class,
+                    Auth::id(),
+                    Auth::user()->email
+                );
+            }
 
             if (Auth::user()->isOwner()) {
                 return redirect()->route('admin.dashboard')->with('success', 'Selamat datang, Pemilik!');
@@ -209,6 +221,17 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        if (Auth::user()?->isAdmin()) {
+            AdminActivityLog::record(
+                'logout',
+                'auth',
+                'Logout dari workspace admin (' . Auth::user()->roleLabel() . ').',
+                User::class,
+                Auth::id(),
+                Auth::user()->email
+            );
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

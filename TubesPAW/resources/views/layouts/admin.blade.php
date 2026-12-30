@@ -179,6 +179,7 @@
             @if(Auth::user()->isOwner())
                 <a class="nav-link {{ request()->routeIs('admin.templates*') ? 'active' : '' }}" href="{{ route('admin.templates') }}"><i class="bi bi-palette me-2"></i> Template Custom</a>
                 <a class="nav-link {{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}"><i class="bi bi-people me-2"></i> Kelola Pengguna</a>
+                <a class="nav-link {{ request()->routeIs('admin.activity-logs*') ? 'active' : '' }}" href="{{ route('admin.activity-logs') }}"><i class="bi bi-clock-history me-2"></i> Log Aktivitas</a>
             @endif
             <hr class="border-light opacity-25 mx-3">
             <a class="nav-link" href="{{ route('home') }}"><i class="bi bi-shop me-2"></i> Lihat Toko</a>
@@ -217,6 +218,7 @@
                 @if(Auth::user()->isOwner())
                     <a class="nav-link {{ request()->routeIs('admin.templates*') ? 'active' : '' }}" href="{{ route('admin.templates') }}"><i class="bi bi-palette me-2"></i> Template Custom</a>
                     <a class="nav-link {{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}"><i class="bi bi-people me-2"></i> Kelola Pengguna</a>
+                    <a class="nav-link {{ request()->routeIs('admin.activity-logs*') ? 'active' : '' }}" href="{{ route('admin.activity-logs') }}"><i class="bi bi-clock-history me-2"></i> Log Aktivitas</a>
                 @endif
                 <hr class="border-light opacity-25 mx-3">
                 <a class="nav-link" href="{{ route('home') }}"><i class="bi bi-shop me-2"></i> Lihat Toko</a>
@@ -284,9 +286,9 @@
     <script src="{{ asset('vendor/gsap/ScrollTrigger.min.js') }}"></script>
     <script>
         if (typeof Swal !== 'undefined') {
-            @if(session('success')) Swal.fire({ title: "Berhasil!", text: "{{ session('success') }}", icon: "success" }); @endif
-            @if(session('error')) Swal.fire({ title: "Perhatian!", text: "{{ session('error') }}", icon: "error" }); @endif
-            @if($errors->any()) Swal.fire({ title: "Cek Form!", html: `{!! '<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>' !!}`, icon: "error" }); @endif
+            @if(session('success')) Swal.fire({ title: "Berhasil!", text: @json(session('success')), icon: "success" }); @endif
+            @if(session('error')) Swal.fire({ title: "Perhatian!", text: @json(session('error')), icon: "error" }); @endif
+            @if($errors->any()) Swal.fire({ title: "Cek Form!", html: @json('<ul class="text-start small mb-0">' . implode('', $errors->all('<li>:message</li>')) . '</ul>'), icon: "error" }); @endif
         }
 
         document.addEventListener('DOMContentLoaded', () => {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\ProductController;
@@ -37,6 +38,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/cart', [ShopController::class, 'cart'])->name('shop.cart');
     Route::post('/cart/add/{id}', [ShopController::class, 'addToCart'])->name('shop.cart.add');
+    Route::patch('/cart/update/{key}', [ShopController::class, 'updateCart'])->name('shop.cart.update');
     Route::delete('/cart/remove/{key}', [ShopController::class, 'removeFromCart'])->name('shop.cart.remove');
 
     Route::post('/custom-jersey/checkout', [ShopController::class, 'prepareCustomCheckout'])->name('shop.custom.checkout');
@@ -71,10 +73,11 @@ Route::middleware(['auth', 'role:owner,admin'])->prefix('admin')->name('admin.')
     Route::put('/products/{id}/stock', [ProductController::class, 'updateStock'])->name('products.stock');
 });
 
-// Owner-only workspace: master products/templates, and user administration.
+// Owner-only workspace: master products/templates, user administration, and admin activity logs.
 Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->group(function () {
     Route::post('/products', [ProductController::class, 'store'])->name('products.store');
     Route::put('/products/{id}', [ProductController::class, 'update'])->name('products.update');
+    Route::patch('/products/{id}/toggle-status', [ProductController::class, 'toggleStatus'])->name('products.toggle-status');
     Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
 
     Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
@@ -86,4 +89,6 @@ Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->grou
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
+
+    Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs');
 });

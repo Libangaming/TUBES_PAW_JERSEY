@@ -17,11 +17,18 @@ class ReportController extends Controller
             ->whereHas('payment', fn ($q) => $q->where('payment_status', '!=', 'unpaid'))
             ->latest();
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('created_at', '>=', $request->start_date);
+        $startDate = $request->query('start_date');
+        $endDate = $request->query('end_date');
+
+        if ($startDate && $endDate && $startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
         }
-        if ($request->filled('end_date')) {
-            $query->whereDate('created_at', '<=', $request->end_date);
+
+        if (!empty($startDate)) {
+            $query->whereDate('created_at', '>=', $startDate);
+        }
+        if (!empty($endDate)) {
+            $query->whereDate('created_at', '<=', $endDate);
         }
 
         $matchingOrders = (clone $query)->get();
@@ -77,8 +84,8 @@ class ReportController extends Controller
                 'orders' => $matchingOrders,
                 'totalOmzet' => $totalOmzet,
                 'totalPiutang' => $totalPiutang,
-                'startDate' => $request->query('start_date'),
-                'endDate' => $request->query('end_date'),
+                'startDate' => $startDate,
+                'endDate' => $endDate,
                 'printedBy' => Auth::user()->name,
             ]);
         }
